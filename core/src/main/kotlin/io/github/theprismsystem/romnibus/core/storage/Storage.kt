@@ -1,10 +1,12 @@
 package io.github.theprismsystem.romnibus.core.storage
 
+import kotlinx.serialization.Serializable
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 
 /** A file or directory as its backend names it: an absolute path, or a SAF document URI. */
+@Serializable
 @JvmInline
 value class Ref(
     val id: String,

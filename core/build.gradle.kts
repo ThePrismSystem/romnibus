@@ -1,6 +1,7 @@
 plugins {
     `java-test-fixtures`
     alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ktlint)
     alias(libs.plugins.detekt)
     alias(libs.plugins.kover)
@@ -13,6 +14,8 @@ kotlin {
 
 dependencies {
     api(libs.sqldelight.runtime)
+    api(libs.kotlinx.coroutines.core)
+    implementation(libs.kotlinx.serialization.json)
 
     testFixturesImplementation(libs.junit)
     testFixturesImplementation(libs.kotlin.test.junit)
@@ -20,6 +23,7 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlin.test.junit)
     testImplementation(libs.sqldelight.sqlite.driver)
+    testImplementation(libs.kotlinx.coroutines.test)
 }
 
 ktlint {
