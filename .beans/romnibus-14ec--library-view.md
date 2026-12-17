@@ -1,11 +1,11 @@
 ---
 # romnibus-14ec
 title: Library view
-status: draft
+status: todo
 type: epic
 priority: normal
 created_at: 2026-12-17T01:16:34Z
-updated_at: 2026-12-17T16:25:59Z
+updated_at: 2026-12-17T17:05:14Z
 parent: romnibus-sw7t
 ---
 

@@ -1,10 +1,11 @@
 ---
 # romnibus-xak4
 title: Saved UI state
-status: draft
+status: todo
 type: feature
+priority: normal
 created_at: 2026-12-17T01:16:33Z
-updated_at: 2026-12-17T01:16:33Z
+updated_at: 2026-12-17T17:05:14Z
 parent: romnibus-q7vc
 ---
 

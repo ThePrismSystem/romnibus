@@ -1,10 +1,11 @@
 ---
 # romnibus-q7vc
 title: App shell and dual screen
-status: draft
+status: todo
 type: epic
+priority: normal
 created_at: 2026-12-17T01:16:33Z
-updated_at: 2026-12-17T01:16:33Z
+updated_at: 2026-12-17T17:05:14Z
 parent: romnibus-sw7t
 ---
 
