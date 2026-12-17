@@ -1,5 +1,6 @@
 package io.github.theprismsystem.romnibus.jobs
 
+import android.app.ActivityManager
 import android.content.Intent
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
@@ -26,25 +27,44 @@ import java.util.UUID
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 @RunWith(AndroidJUnit4::class)
 class JobServiceTest {
     private val app = ApplicationProvider.getApplicationContext<RomnibusApp>()
-    private lateinit var scenario: ActivityScenario<MainActivity>
+    private var scenario: ActivityScenario<MainActivity>? = null
     private lateinit var root: File
 
-    // The activity is in front first, so starting the service counts as a foreground start.
     @Before
     fun setUp() {
-        scenario = ActivityScenario.launch(MainActivity::class.java)
         root = File(app.filesDir, "jobservicetest-${UUID.randomUUID()}").apply { mkdirs() }
     }
 
     @After
     fun tearDown() {
-        scenario.close()
+        scenario?.close()
         root.deleteRecursively()
     }
+
+    // With the activity in front, starting the service counts as a foreground start.
+    private fun openApp() {
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+    }
+
+    /** Plans the move, then leaves it as a kill would: the copy started and wrote part of its temp file. */
+    private fun planInterruptedMove(content: ByteArray): Triple<JobId, Ref, Ref> {
+        val (id, src, dst) = planMove(content)
+        assertTrue(app.journal.moveJob(id, setOf(JobState.QUEUED), JobState.RUNNING))
+        app.journal.startStep(id, 0)
+        File(dst.id, tempName(StepContext(id, 0))).writeBytes(bytes(100))
+        return Triple(id, src, dst)
+    }
+
+    // getRunningServices is deprecated, but it still lists the caller's own services.
+    private fun serviceRunning(): Boolean =
+        app.getSystemService(ActivityManager::class.java).getRunningServices(Int.MAX_VALUE).any {
+            it.service.className == JobService::class.java.name
+        }
 
     private fun dir(name: String) = Ref(File(root, name).apply { mkdirs() }.path)
 
@@ -76,6 +96,7 @@ class JobServiceTest {
 
     @Test
     fun runsAQueuedCopyJob() {
+        openApp()
         val content = bytes(100_000)
         val (id, src, dst) = planMove(content)
 
@@ -88,12 +109,9 @@ class JobServiceTest {
 
     @Test
     fun reconcilesAnInterruptedStepOnStart() {
+        openApp()
         val content = bytes(100_000)
-        val (id, src, dst) = planMove(content)
-        // As a kill would leave it: the copy started and wrote part of its temp file.
-        app.journal.moveJob(id, setOf(JobState.QUEUED), JobState.RUNNING)
-        app.journal.startStep(id, 0)
-        File(dst.id, tempName(StepContext(id, 0))).writeBytes(bytes(100))
+        val (id, src, dst) = planInterruptedMove(content)
 
         startService()
         awaitState(id, JobState.DONE)
@@ -101,6 +119,34 @@ class JobServiceTest {
         assertEquals(listOf("a.bin"), File(dst.id).list()?.toList())
         assertContentEquals(content, File(dst.id, "a.bin").readBytes())
         assertFalse(File(src.id, "a.bin").exists())
+    }
+
+    @Test
+    fun resumesInterruptedWorkWhenTheAppOpens() {
+        val content = bytes(100_000)
+        val (id, src, dst) = planInterruptedMove(content)
+
+        openApp()
+        awaitState(id, JobState.DONE)
+
+        assertEquals(listOf("a.bin"), File(dst.id).list()?.toList())
+        assertContentEquals(content, File(dst.id, "a.bin").readBytes())
+        assertFalse(File(src.id, "a.bin").exists())
+    }
+
+    @Test
+    fun stopsOnceTheQueueIsEmpty() {
+        openApp()
+        val (id, _, _) = planMove(bytes(1000))
+
+        startService()
+        awaitState(id, JobState.DONE)
+
+        val deadline = SystemClock.uptimeMillis() + TIMEOUT_MILLIS
+        while (serviceRunning()) {
+            check(SystemClock.uptimeMillis() < deadline) { "the service was still running with nothing queued" }
+            SystemClock.sleep(POLL_MILLIS)
+        }
     }
 
     private companion object {

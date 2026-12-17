@@ -5,7 +5,11 @@ import io.github.theprismsystem.romnibus.core.db.openDatabase
 import io.github.theprismsystem.romnibus.core.fileDriver
 import io.github.theprismsystem.romnibus.core.storage.Ref
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.job
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -259,5 +263,54 @@ class JobRunnerTest {
             gate.complete(Unit)
             testScheduler.runCurrent()
             assertEquals(JobState.DONE, journal.job(id)?.state)
+        }
+
+    /** Stands in for anything that escapes a step, such as a journal write failing on a full disk. */
+    private class Escaped : Error("escaped")
+
+    @Test
+    fun aPassThatFailsEndsAndALaterStartRunsAgain() =
+        runTest {
+            var failNext = true
+            val flaky =
+                object : StepExecutor {
+                    override fun isDone(spec: StepSpec) = false
+
+                    override fun cleanUp(
+                        context: StepContext,
+                        spec: StepSpec,
+                    ) = Unit
+
+                    override suspend fun run(
+                        context: StepContext,
+                        spec: StepSpec,
+                    ) {
+                        if (failNext) {
+                            failNext = false
+                            throw Escaped()
+                        }
+                    }
+                }
+            val errors = mutableListOf<Throwable>()
+            val scope =
+                CoroutineScope(
+                    backgroundScope.coroutineContext + SupervisorJob(backgroundScope.coroutineContext.job) +
+                        CoroutineExceptionHandler { _, error -> errors += error },
+                )
+            val engine = JobEngine(journal, flaky)
+            val runner = JobRunner(engine, scope, StandardTestDispatcher(testScheduler))
+            val id = engine.enqueue("rename", BatchId.random(), anyStep)
+            var idle = 0
+
+            runner.start(onIdle = { idle++ })
+            testScheduler.runCurrent()
+            assertEquals(1, errors.size)
+            assertFalse(runner.isRunning.value)
+            assertEquals(1, idle)
+
+            runner.start(onIdle = { idle++ })
+            testScheduler.runCurrent()
+            assertEquals(JobState.DONE, journal.job(id)?.state)
+            assertEquals(2, idle)
         }
 }
