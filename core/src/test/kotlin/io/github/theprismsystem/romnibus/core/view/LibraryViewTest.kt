@@ -349,6 +349,24 @@ class LibraryViewTest {
             assertEquals(1, view.screen.value.focus)
         }
 
+    @Test
+    fun aViewWhoseTabsCantBeReadOpensEmptyAndRecovers() =
+        runTest {
+            source.tabsFail = true
+            val view = view()
+            runCurrent()
+            assertEquals(true, view.screen.value.loaded)
+            assertEquals(emptyList(), view.screen.value.tabs)
+            source.tabsFail = false
+            view.refresh()
+            runCurrent()
+            assertEquals(
+                "snes",
+                view.screen.value.tab
+                    ?.pool,
+            )
+        }
+
     private class FakeSource : RowSource {
         val tabs = mutableListOf(tab("snes"), tab("gba"), tab("psx"))
         val rows =
@@ -365,12 +383,14 @@ class LibraryViewTest {
             )
         var platformCalls = 0
         val failing = mutableSetOf<String>()
+        var tabsFail = false
         val rowCalls = mutableMapOf<String, Int>()
         val threads: MutableList<String> = Collections.synchronizedList(mutableListOf())
 
         override fun platforms(): List<PlatformTab> {
             platformCalls++
             threads += Thread.currentThread().name
+            check(!tabsFail) { "Can't read the platforms" }
             return tabs.toList()
         }
 
