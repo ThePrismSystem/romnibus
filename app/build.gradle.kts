@@ -51,7 +51,10 @@ kotlin {
 }
 
 dependencies {
-    implementation(project(":core"))
+    // zstd-jni's jar only carries desktop libraries. The app takes its AAR, which has the
+    // Android ones, in place of the jar core depends on.
+    implementation(project(":core")) { exclude(group = "com.github.luben", module = "zstd-jni") }
+    implementation(libs.zstd.jni) { artifact { type = "aar" } }
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.material3)
     implementation(libs.activity.compose)
@@ -69,6 +72,11 @@ dependencies {
     androidTestImplementation(libs.androidx.test.core)
     androidTestImplementation(libs.kotlin.test.junit)
     androidTestImplementation(testFixtures(project(":core")))
+}
+
+// Tests run against the app's zstd-jni AAR; core's test fixtures would bring the desktop jar too.
+configurations.matching { it.name.startsWith("androidTest") }.configureEach {
+    exclude(group = "com.github.luben", module = "zstd-jni")
 }
 
 detekt {

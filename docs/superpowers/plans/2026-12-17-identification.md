@@ -332,7 +332,7 @@ Bean: `romnibus-f9nd`, under DAT management (`romnibus-4t3i`). Branch: `feat/dat
     - `fun import(input: InputStream, source: DatSource): DatInfo`: one transaction. A DAT with an empty name throws `IllegalArgumentException` and stores nothing. On `header` it deletes any DAT with that name and inserts the new one, then inserts every game (with `title_key = normalizeTitle(parseName(name).title)`) and its ROMs. A failure rolls back, so the previous version stays.
     - `fun dats(): List<DatInfo>`
     - `fun remove(name: String): Boolean`
-    - `fun findRoms(query: RomQuery): List<RomHit>`: by SHA-1 when given; if that finds nothing, by MD5; if that finds nothing, by CRC32 and size together (a CRC without a size never matches). Hits come in DAT order: `dat.id`, then `dat_game.id`, then `dat_rom.id`.
+    - `fun findRoms(query: RomQuery): List<RomHit>`: hits DAT by DAT, each DAT giving the hits of the best hash that matched in it: SHA-1 when given; else MD5; else CRC32 and size together (a CRC without a size never matches). Hits come in DAT order: `dat.id`, then `dat_game.id`, then `dat_rom.id`.
     - `fun gameByTitle(datName: String, titleKey: String): String?`: the first game in DAT order.
 
 - [ ] **Step 1: Write the failing tests.**

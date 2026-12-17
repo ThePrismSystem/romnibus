@@ -1,0 +1,86 @@
+clrmamepro (
+	name "Nintendo - Super Nintendo Entertainment System"
+	description "Nintendo - Super Nintendo Entertainment System"
+	version "2026.11.14"
+	extensions "bin|sfc"
+	homepage "http://github.com/robloach/libretro-dats"
+)
+
+game (
+	name "Hoshi no Kirby 3 (Japan)"
+	region "Japan"
+	rom ( name "Hoshi no Kirby 3 (Japan).sfc" size 4194304 crc 43373AEE md5 B2F2D004EA640C3DB66DF958FCE122B2 sha1 5038596A1EC450D8F1D7CC07759737BFD996E87F )
+)
+
+game (
+	name "Hoshi no Kirby 3 (Japan) (Hoshi no Kirby - 20 Shuunen Special Collection)"
+	region "Japan"
+	rom ( name "Hoshi no Kirby 3 (Japan) (Hoshi no Kirby - 20 Shuunen Special Collection).sfc" size 4194304 crc 48096D5F md5 2C222A2335E8FCA2DF0B570508466B34 sha1 BE60972764D8041CE138C023AEF108FA7A73553C )
+)
+
+game (
+	name "Hoshi no Kirby Super Deluxe (Japan)"
+	region "Japan"
+	rom ( name "Hoshi no Kirby Super Deluxe (Japan).sfc" size 4194304 crc 151BD470 md5 8C4E1C308F4174FC506FECACE989CC39 sha1 2F2FF2C75EAFA705363FEB435A88D2C914D301CF )
+)
+
+game (
+	name "Hoshi no Kirby Super Deluxe (Japan) (Rev 1)"
+	region "Japan"
+	rom ( name "Hoshi no Kirby Super Deluxe (Japan) (Rev 1).sfc" size 4194304 crc DBBCD010 md5 512711D3D095BF9718B6A996A85074D8 sha1 63F47B5F47BEC60147B9E75A71B3F038E5E0969E )
+)
+
+game (
+	name "Hoshi no Kirby Super Deluxe (Japan) (Rev 2)"
+	region "Japan"
+	rom ( name "Hoshi no Kirby Super Deluxe (Japan) (Rev 2).sfc" size 4194304 crc 1F35F230 md5 D7B1247287D73713427B4E661A6C3613 sha1 9AE2DB3BCB2699394937BC007CD6835609B7E18F )
+)
+
+game (
+	name "Hoshi no Kirby Super Deluxe (Japan) (Rev 2) (Hoshi no Kirby - 20 Shuunen Special Collection)"
+	region "Japan"
+	rom ( name "Hoshi no Kirby Super Deluxe (Japan) (Rev 2) (Hoshi no Kirby - 20 Shuunen Special Collection).sfc" size 4194304 crc 3C2E08AE md5 6A6DC7BED9A55BFA7A5341D1DF62CBCC sha1 5F0BDD45D8A1674105D86F2AC093ED1FAB209B27 )
+)
+
+game (
+	name "Kirby Super Star (USA)"
+	region "USA"
+	rom ( name "Kirby Super Star (USA).sfc" size 4194304 crc 89D0F7DC md5 CB76EA8AC989E71210C89102D91C6C57 sha1 CCA1E67FA230BF4F60154F5EA55D06568229DC5D )
+)
+
+game (
+	name "Legend of Zelda, The - A Link to the Past (USA)"
+	region "USA"
+	rom ( name "Legend of Zelda, The - A Link to the Past (USA).sfc" size 1048576 crc 777AAC2F md5 608C22B8FF930C62DC2DE54BCD6EBA72 sha1 6D4F10A8B10E10DBE624CB23CF03B88BB8252973 )
+)
+
+game (
+	name "Super Mario World (Europe)"
+	region "Europe"
+	rom ( name "Super Mario World (Europe).sfc" size 524288 crc 3C41070F md5 4F17A1A17A098D0A5312703B55AD134B sha1 56265120A74B55260FF7CACC00DA1F21CBCB64F4 )
+)
+
+game (
+	name "Super Mario World (Europe) (Rev 1)"
+	region "Europe"
+	rom ( name "Super Mario World (Europe) (Rev 1).sfc" size 524288 crc B47F5F20 md5 7BB0487EACDB78D6635E89D797E5AB74 sha1 46BF36BE1C3A2CE9DE7581323370BD2D891AD5A1 )
+)
+
+game (
+	name "Super Mario World (Japan) (En) (Arcade)"
+	region "Japan"
+	language "English"
+	rom ( name "Super Mario World (Japan) (En) (Arcade).sfc" size 524288 crc C46766F2 md5 A5C6E868467AC0D5192373FF0372EE44 sha1 06A6EFC246C6FDB83EFAB1D402D61D2179A84494 )
+)
+
+game (
+	name "Super Mario World (USA)"
+	region "USA"
+	rom ( name "Super Mario World (USA).sfc" size 524288 crc B19ED489 md5 CDD3C8C37322978CA8669B34BC89C804 sha1 6B47BB75D16514B6A476AA0C73A683A2A4C18765 )
+)
+
+game (
+	name "Super Mario World (USA, Europe) (Virtual Console, Classic Mini, Switch Online)"
+	region "USA / Europe"
+	rom ( name "Super Mario World (USA, Europe) (Virtual Console, Classic Mini, Switch Online).sfc" size 524288 crc 28AC5863 md5 C4D3CC5200F9B59DCC9444B69FF7D0FF sha1 50A2312099AE7CDF7140E6E66AC0E0A44B9E4779 )
+)

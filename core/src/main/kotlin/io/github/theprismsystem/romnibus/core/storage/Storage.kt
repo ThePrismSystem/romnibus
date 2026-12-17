@@ -4,6 +4,7 @@ import kotlinx.serialization.Serializable
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.nio.channels.SeekableByteChannel
 
 /** A file or directory as its backend names it: an absolute path, or a SAF document URI. */
 @Serializable
@@ -75,6 +76,9 @@ interface Storage {
     ): Ref?
 
     fun openRead(ref: Ref): InputStream
+
+    /** Opens a file for reading from any position, as zip and 7z archives need. */
+    fun openChannel(ref: Ref): SeekableByteChannel
 
     /** Opens an existing file for writing, truncating it. Closing it flushes the bytes to the device. */
     fun openWrite(ref: Ref): OutputStream
