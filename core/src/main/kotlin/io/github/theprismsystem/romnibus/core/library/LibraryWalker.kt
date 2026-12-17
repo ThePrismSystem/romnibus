@@ -67,8 +67,9 @@ class LibraryWalker(
 
     /**
      * Every file below [folder] with one of its platform's extensions, or one its `systeminfo.txt` adds, by path. A
-     * directory holding `noload.txt` is left out with everything in it, and a directory named with one of those
-     * extensions is one candidate. A directory that can't be listed is noted in the errors, and the walk goes on.
+     * directory holding `noload.txt` is left out with everything in it. A directory named with one of those extensions,
+     * which ES-DE shows as one game, is a candidate too, and is walked as well: it may hold a disc set's files. A
+     * directory that can't be listed is noted in the errors, and the walk goes on.
      */
     fun walk(folder: PlatformFolder): FolderWalk {
         val errors = mutableListOf<String>()
@@ -132,14 +133,9 @@ class LibraryWalker(
             relPath: String,
             dirRef: Ref,
         ) {
-            when {
-                SkipRules.skipsDirectory(entry.name) -> Unit
-                isGame(entry.name) -> candidates += candidate(entry, relPath, dirRef)
-                else ->
-                    list(entry.ref, relPath, errors)?.takeUnless { it.hasNoLoad() }?.let {
-                        visit(relPath, entry.ref, it)
-                    }
-            }
+            if (SkipRules.skipsDirectory(entry.name)) return
+            if (isGame(entry.name)) candidates += candidate(entry, relPath, dirRef)
+            list(entry.ref, relPath, errors)?.takeUnless { it.hasNoLoad() }?.let { visit(relPath, entry.ref, it) }
         }
 
         private fun file(
