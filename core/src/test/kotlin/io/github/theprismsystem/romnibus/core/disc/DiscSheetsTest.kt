@@ -23,6 +23,10 @@ class DiscSheetsTest {
     }
 
     @Test
+    fun aByteOrderMarkDoesNotHideTheFirstFile() =
+        assertEquals(listOf("x.bin"), DiscSheets.cueFiles("\uFEFFFILE \"x.bin\" BINARY\n  TRACK 01 MODE1/2352"))
+
+    @Test
     fun gdiFilesListsTracks() {
         val gdi = "3\n1 0 4 2352 track01.bin 0\n2 600 0 2352 \"track 02.raw\" 0\n3 45000 4 2352 track03.bin 0"
         assertEquals(listOf("track01.bin", "track 02.raw", "track03.bin"), DiscSheets.gdiFiles(gdi))

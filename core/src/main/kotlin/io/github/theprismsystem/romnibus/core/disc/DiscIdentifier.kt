@@ -6,8 +6,8 @@ import io.github.theprismsystem.romnibus.core.dat.RomQuery
 import io.github.theprismsystem.romnibus.core.hash.EntryHash
 
 /**
- * The game a disc's tracks belong to. [unmatchedTracks] names tracks that game doesn't hold; [complete] means every
- * track is the game's and every one of its tracks is there.
+ * The game a disc's tracks belong to. [unmatchedTracks] names tracks that game doesn't hold, a second copy of a track
+ * included; [complete] means every track is the game's and every one of its tracks is there.
  */
 data class DiscMatch(
     val game: String,
@@ -42,10 +42,15 @@ class DiscIdentifier(
                 .entries
                 .maxWithOrNull(compareBy({ it.value }, { -it.key }))
                 ?.key ?: return null
-        val unmatched = hits.filter { (_, roms) -> roms.none { it.gameId == game } }.map { (track, _) -> track.name }
-        val matched = hits.flatMap { (_, roms) -> roms.filter { it.gameId == game }.map { it.romName } }.toSet()
+        // Each track stands for one ROM of the game, so a track can't also fill a byte-identical twin.
+        val taken = mutableSetOf<String>()
+        val unmatched = mutableListOf<String>()
+        for ((track, roms) in hits) {
+            val rom = roms.firstOrNull { it.gameId == game && it.romName !in taken }
+            if (rom == null) unmatched += track.name else taken += rom.romName
+        }
         val wanted = dats.roms(game).map { it.name }.filterNot { isSheet(it) }
-        return DiscMatch(dats.game(game).name, unmatched.isEmpty() && matched.containsAll(wanted), unmatched)
+        return DiscMatch(dats.game(game).name, unmatched.isEmpty() && taken.containsAll(wanted), unmatched)
     }
 
     private fun isSheet(name: String) =

@@ -104,6 +104,28 @@ class DiscIdentifierTest {
     }
 
     @Test
+    fun aTwinTrackIsNotCountedTwice() {
+        // Track 3 is a byte-for-byte copy of Track 2, as silent or repeated data tracks can be.
+        importRedump(
+            game(
+                "Twin (Japan)",
+                rom("Twin (Japan) (Track 1).bin", tracks[0]),
+                rom("Twin (Japan) (Track 2).bin", tracks[1]),
+                rom("Twin (Japan) (Track 3).bin", tracks[1]),
+            ),
+        )
+        assertEquals(
+            DiscMatch("Twin (Japan)", complete = false, unmatchedTracks = emptyList()),
+            discs.identify(dumped(0, 1), PSX),
+        )
+        val all = dumped(0, 1) + track("Track 3.bin", tracks[1])
+        assertEquals(
+            DiscMatch("Twin (Japan)", complete = true, unmatchedTracks = emptyList()),
+            discs.identify(all, PSX),
+        )
+    }
+
+    @Test
     fun noMatchingTrackGivesNull() {
         importRedump(usa())
         assertNull(discs.identify(listOf(track("x.bin", bytes(9))), PSX))

@@ -8,16 +8,25 @@ object DiscSheets {
     private val GDI_TRACK = Regex("""^\s*\d+\s+\d+\s+\d+\s+\d+\s+(?:"([^"]*)"|(\S+))""")
 
     /** The files of a cue sheet's FILE lines, in order, whatever their type (BINARY, WAVE and so on). */
-    fun cueFiles(text: String): List<String> = text.lineSequence().mapNotNull { CUE_FILE.find(it)?.fileName() }.toList()
+    fun cueFiles(text: String): List<String> =
+        text
+            .withoutBom()
+            .lineSequence()
+            .mapNotNull { CUE_FILE.find(it)?.fileName() }
+            .toList()
 
     /** The file of each track line in a GDI sheet, after the line that counts them. */
     fun gdiFiles(text: String): List<String> =
         text
+            .withoutBom()
             .lineSequence()
             .filter { it.isNotBlank() }
             .drop(1)
             .mapNotNull { GDI_TRACK.find(it)?.fileName() }
             .toList()
+
+    // Editors on Windows often save sheets with a byte order mark, which isn't whitespace to a regex.
+    private fun String.withoutBom() = removePrefix("\uFEFF")
 
     private fun MatchResult.fileName() = groupValues[1].ifEmpty { groupValues[2] }
 }
