@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -28,10 +30,12 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.theprismsystem.romnibus.DeviceOnly
 import io.github.theprismsystem.romnibus.R
+import io.github.theprismsystem.romnibus.core.view.BadgeWindow
 import io.github.theprismsystem.romnibus.core.view.ButtonLayout
 import io.github.theprismsystem.romnibus.core.view.Hints
 import io.github.theprismsystem.romnibus.core.view.PadButton
@@ -44,8 +48,11 @@ private val PANEL_BAND = 48.dp
 private val UNDERLINE = 4.dp
 private val COUNT_PILL = 18.dp
 
-/** Past this font scale the top band shows only the current platform's neighbours. */
+/** Past this font scale the top band sets its counts beside the name. */
 private const val LARGE_FONT = 1.15f
+
+/** The most of the top band the badges and their keycaps take. */
+private const val BADGE_SHARE = 0.6f
 
 /** Draws the night edition's 1 dp line under a band, inside the band's own height. */
 private fun Modifier.bandEdge(colors: TimetableColors) =
@@ -58,7 +65,8 @@ private fun Modifier.bandEdge(colors: TimetableColors) =
 
 /**
  * The top screen's black band: the platform's name and counts on the left, and its platform badges between the L1
- * and R1 keycaps on the right. At large font scales only the current platform and its neighbours show.
+ * and R1 keycaps on the right. The badges take at most [BADGE_SHARE] of the band, and show the current platform and
+ * as many neighbours as fit. At large font sizes the counts move up beside the name, so the band keeps its height.
  */
 @Composable
 fun TopBand(
@@ -70,46 +78,98 @@ fun TopBand(
     onChoose: (String) -> Unit = {},
 ) {
     val colors = timetable
-    val large = LocalDensity.current.fontScale > LARGE_FONT
-    val index = tabs.indexOfFirst { it.pool == current }
-    val shown =
-        if (large &&
-            index >= 0
-        ) {
-            tabs.subList((index - 1).coerceAtLeast(0), (index + 2).coerceAtMost(tabs.size))
-        } else {
-            tabs
-        }
-    Row(
+    val inline = LocalDensity.current.fontScale > LARGE_FONT
+    BoxWithConstraints(
         modifier
             .fillMaxWidth()
             .heightIn(min = TOP_BAND)
             .background(colors.band)
             .bandEdge(colors)
             .padding(horizontal = Spacing.lg),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
+        contentAlignment = Alignment.CenterStart,
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                title,
-                style = TimetableType.bandTitle,
-                color = colors.bandText,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                counts,
-                style = TimetableType.secondary.copy(fontSize = 12.sp),
-                color = colors.bandSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+        val badgeRoom = maxWidth * BADGE_SHARE
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.lg)) {
+            Heading(title, counts, inline, Modifier.weight(1f))
+            BadgeStrip(tabs, current, onChoose, Modifier.widthIn(max = badgeRoom))
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+    }
+}
+
+@Composable
+private fun Heading(
+    title: String,
+    counts: String,
+    inline: Boolean,
+    modifier: Modifier,
+) {
+    val colors = timetable
+    val name: @Composable (Modifier) -> Unit = {
+        Text(
+            title,
+            style = TimetableType.bandTitle,
+            color = colors.bandText,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = it,
+        )
+    }
+    val figures: @Composable (Modifier) -> Unit = {
+        Text(
+            counts,
+            style = TimetableType.secondary.copy(fontSize = 12.sp),
+            color = colors.bandSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = it,
+        )
+    }
+    if (inline) {
+        Row(modifier, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            name(Modifier.alignByBaseline())
+            figures(Modifier.alignByBaseline().weight(1f, fill = false))
+        }
+    } else {
+        Column(modifier) {
+            name(Modifier)
+            figures(Modifier)
+        }
+    }
+}
+
+/** L1, the badges [BadgeWindow] fits in the width it's given, and R1. */
+@Composable
+private fun BadgeStrip(
+    tabs: List<PlatformTab>,
+    current: String?,
+    onChoose: (String) -> Unit,
+    modifier: Modifier,
+) {
+    val index = tabs.indexOfFirst { it.pool == current }
+    Layout(
+        content = {
             Keycap(Hints.label(PadButton.L1, ButtonLayout.XBOX))
-            shown.forEach { tab -> PlatformBadge(tab, tab.pool == current, onClick = { onChoose(tab.pool) }) }
+            tabs.forEach { tab -> PlatformBadge(tab, tab.pool == current, onClick = { onChoose(tab.pool) }) }
             Keycap(Hints.label(PadButton.R1, ButtonLayout.XBOX))
+        },
+        modifier = modifier,
+    ) { measurables, constraints ->
+        val gap = Spacing.xs.roundToPx()
+        val placeables = measurables.map { it.measure(Constraints(maxHeight = constraints.maxHeight)) }
+        val badges = placeables.subList(1, placeables.lastIndex)
+        val room = constraints.maxWidth - placeables.first().width - placeables.last().width - 2 * gap
+        val shown =
+            listOf(placeables.first()) +
+                BadgeWindow.fit(badges.map { it.width }, index, room, gap).map { badges[it] } +
+                placeables.last()
+        val width = shown.sumOf { it.width } + gap * (shown.size - 1)
+        val height = shown.maxOf { it.height }
+        layout(width, height) {
+            var x = 0
+            shown.forEach {
+                it.placeRelative(x, (height - it.height) / 2)
+                x += it.width + gap
+            }
         }
     }
 }

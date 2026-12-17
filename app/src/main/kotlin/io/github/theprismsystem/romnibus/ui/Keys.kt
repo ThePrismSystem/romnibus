@@ -5,13 +5,13 @@ package io.github.theprismsystem.romnibus.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -24,6 +24,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -36,6 +37,7 @@ import io.github.theprismsystem.romnibus.core.view.PadButton
 import io.github.theprismsystem.romnibus.core.view.PlatformTab
 
 private val KEY = 22.dp
+private val TARGET = 48.dp
 private val BADGE = 26.dp
 private val BADGE_CURRENT = 32.dp
 private val RING = 2.dp
@@ -102,25 +104,33 @@ fun PlatformBadge(
         } else {
             Modifier
         }
+    // The badge is drawn 26 or 32 dp tall inside a 48 dp touch target that says which platform is current.
     Box(
         modifier
-            .then(ring)
-            .heightIn(min = if (current) BADGE_CURRENT else BADGE)
-            .background(lineColor(tab.line), shape)
-            .clickable(role = Role.Tab, onClick = onClick)
-            .padding(horizontal = if (current) Spacing.md else Spacing.sm),
+            .heightIn(min = TARGET)
+            .selectable(selected = current, role = Role.Tab, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            tab.label,
-            style =
-                if (current) {
-                    TimetableType.tab.copy(fontWeight = FontWeight.ExtraBold)
-                } else {
-                    TimetableType.keeper.copy(fontSize = 13.sp)
-                },
-            color = Color.White,
-        )
+        Box(
+            Modifier
+                .testTag("badge-face")
+                .then(ring)
+                .heightIn(min = if (current) BADGE_CURRENT else BADGE)
+                .background(lineColor(tab.line), shape)
+                .padding(horizontal = if (current) Spacing.md else Spacing.sm),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                tab.label,
+                style =
+                    if (current) {
+                        TimetableType.tab.copy(fontWeight = FontWeight.ExtraBold)
+                    } else {
+                        TimetableType.keeper.copy(fontSize = 13.sp)
+                    },
+                color = Color.White,
+            )
+        }
     }
 }
 

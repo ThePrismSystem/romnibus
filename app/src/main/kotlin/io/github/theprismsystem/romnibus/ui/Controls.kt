@@ -2,6 +2,7 @@
 
 package io.github.theprismsystem.romnibus.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -10,12 +11,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -28,6 +34,16 @@ import java.text.NumberFormat
 private val TARGET = 48.dp
 private val CHIP = 32.dp
 private val FOCUS_BORDER = 2.dp
+private val TICK = 12.dp
+private val TICK_STROKE = 2.dp
+
+/** The tick's three points, as fractions of its box. */
+private const val TICK_START_X = 0.1f
+private const val TICK_START_Y = 0.55f
+private const val TICK_LOW_X = 0.4f
+private const val TICK_LOW_Y = 0.85f
+private const val TICK_END_X = 0.9f
+private const val TICK_END_Y = 0.2f
 
 /**
  * A facet value to filter on: 32 dp drawn inside a 48 dp touch target, with its [count] beside it. Selected chips are
@@ -75,6 +91,7 @@ fun FacetChip(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
         ) {
+            if (selected) Tick(text)
             Text(label, style = TimetableType.keeper.copy(fontWeight = FontWeight.SemiBold), color = text)
             count?.let {
                 Text(
@@ -84,6 +101,21 @@ fun FacetChip(
                 )
             }
         }
+    }
+}
+
+/** The leading tick on a selected chip, so the selection still shows under the focus fill. */
+@Composable
+private fun Tick(color: Color) {
+    Canvas(Modifier.size(scaled(TICK)).testTag("chip-tick")) {
+        val stroke = TICK_STROKE.toPx()
+        val path =
+            Path().apply {
+                moveTo(size.width * TICK_START_X, size.height * TICK_START_Y)
+                lineTo(size.width * TICK_LOW_X, size.height * TICK_LOW_Y)
+                lineTo(size.width * TICK_END_X, size.height * TICK_END_Y)
+            }
+        drawPath(path, color, style = Stroke(stroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
     }
 }
 

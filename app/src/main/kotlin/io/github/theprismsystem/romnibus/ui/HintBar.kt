@@ -5,8 +5,9 @@ package io.github.theprismsystem.romnibus.ui
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -34,18 +35,21 @@ fun HintBar(
 ) {
     val colors = timetable
     val (primary, others) = hints.partition { it.primary }
-    Row(
+    // When the hints don't fit on one line they wrap, and the primary hint keeps the right end of the last line.
+    FlowRow(
         modifier
             .fillMaxWidth()
             .heightIn(min = BAR)
             .background(colors.ground)
-            .padding(horizontal = Spacing.lg),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(horizontal = Spacing.lg, vertical = Spacing.xs),
         horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs, Alignment.CenterVertically),
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         others.forEach { HintItem(it, layout) }
-        Spacer(Modifier.weight(1f))
-        primary.forEach { HintItem(it, layout) }
+        primary.forEach {
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { HintItem(it, layout) }
+        }
     }
 }
 
@@ -67,6 +71,8 @@ private fun HintItem(
                     TimetableType.secondary
                 },
             color = timetable.ink,
+            maxLines = 1,
+            softWrap = false,
         )
     }
 }
