@@ -103,6 +103,13 @@ class LibraryRowsTest {
     }
 
     @Test
+    fun anArcadeRowShowsTheSetsDescription() {
+        file("mame", "sf2.zip", identity = arcade(SetStatus.Complete))
+        assertEquals("Street Fighter II", rows.rows("mame").single().title)
+        assertEquals(1, LibraryTable.apply(rows.rows("mame"), emptyList(), emptySet(), "street fighter").size)
+    }
+
+    @Test
     fun anUnmatchedRowShowsItsFileName() {
         file("snes", "super mario world.zip", identity = Identity(MatchKind.UNKNOWN))
         val row = rows.rows("snes").single()

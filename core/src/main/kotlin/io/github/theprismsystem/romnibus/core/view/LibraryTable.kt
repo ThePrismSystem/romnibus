@@ -18,16 +18,21 @@ object LibraryTable {
         search: String,
     ): List<LibraryRow> {
         val needle = fold(search.trim())
-        val byKeys = sort.map(::comparatorOf).fold(Comparator<LibraryRow> { _, _ -> 0 }) { all, next -> all.then(next) }
+        val titles = rows.associate { it.fileId to fold(it.title) }
+        val byKeys =
+            sort
+                .map { comparatorOf(it, titles) }
+                .fold(Comparator<LibraryRow> { _, _ -> 0 }) { all, next -> all.then(next) }
         return rows
             .filter { row -> quick.isEmpty() || quick.any { meets(row, it) } }
-            .filter { needle.isEmpty() || needle in fold(it.title) || needle in fold(it.relPath) }
+            .filter { needle.isEmpty() || needle in titles.getValue(it.fileId) || needle in fold(it.relPath) }
             .sortedWith(byKeys.thenBy { it.relPath })
     }
 
     /** The title's first letter, A to Z with accents ignored, or `#`. */
-    fun letterOf(row: LibraryRow): Char =
-        fold(row.title).firstOrNull()?.uppercaseChar()?.takeIf { it in 'A'..'Z' } ?: '#'
+    fun letterOf(row: LibraryRow): Char = letterOf(fold(row.title))
+
+    private fun letterOf(folded: String): Char = folded.firstOrNull()?.uppercaseChar()?.takeIf { it in 'A'..'Z' } ?: '#'
 
     /**
      * The first row of the next letter block ([step] 1) or the previous one ([step] -1) in list order, or [from] when
@@ -66,9 +71,17 @@ object LibraryTable {
         QuickFilter.MISFILED -> row.identity?.misfile != null
     }
 
-    private fun comparatorOf(key: SortKey): Comparator<LibraryRow> =
+    /** Titles sort on the same folded text [letterOf] reads, with the `#` block first, so letter blocks stay whole. */
+    private fun comparatorOf(
+        key: SortKey,
+        titles: Map<Long, String>,
+    ): Comparator<LibraryRow> =
         when (key.column) {
-            Column.GAME -> directed(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title }, key.descending)
+            Column.GAME ->
+                directed(
+                    compareBy({ letterOf(titles.getValue(it.fileId)) != '#' }, { titles.getValue(it.fileId) }),
+                    key.descending,
+                )
             Column.REGION -> missingLast(key.descending) { it.regions.firstOrNull() }
             Column.LANGUAGE -> missingLast(key.descending) { it.languages.firstOrNull() }
             Column.SIZE -> directed(compareBy { it.size }, key.descending)

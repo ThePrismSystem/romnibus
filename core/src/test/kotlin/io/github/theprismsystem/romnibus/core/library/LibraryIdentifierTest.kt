@@ -135,6 +135,15 @@ class LibraryIdentifierTest {
     }
 
     @Test
+    fun aDiscThatMatchesNothingIsUnknownNotUnhashed() {
+        import(PSX)
+        val sheet = save("psx", "Mystery.cue", EntryHash("Mystery.cue", 9, "01010101"), kind = FileKind.DISC_SHEET)
+        library.files.setDisc(save("psx", "Mystery.bin", EntryHash("Mystery.bin", 2352, "dddddddd")), sheet)
+        identifier.identifyAll()
+        assertEquals(MatchKind.UNKNOWN, identity(sheet).kind)
+    }
+
+    @Test
     fun aMisfilePointsAtTheFolderTheUserHas() {
         import(SNES, NGPC)
         save("sfc", "other.sfc", EntryHash("other.sfc", 1024, "77777777"))
