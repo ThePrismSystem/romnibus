@@ -9,3 +9,5 @@ extend-ignore-re = ["romnibus-[0-9a-z]{4}"]
 [default.extend-words]
 # libretro-database's metadata folder is named metadat.
 metadat = "metadat"
+# wdth is the OpenType tag for a font's width axis.
+wdth = "wdth"
