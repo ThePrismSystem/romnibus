@@ -141,4 +141,16 @@ class LibraryTableTest {
         assertEquals(1, LibraryTable.jump(rows, 1, -1))
         assertEquals(0, LibraryTable.jump(emptyList(), 0, 1))
     }
+
+    @Test
+    fun theGameSortAgreesWithTheLetters() {
+        val rows = listOf(row("Zelda"), row("École"), row("~Tilde"), row("Alpha"), row("ドラえもん"), row("1942"))
+        val sorted = sorted(rows, SortKey(Column.GAME))
+        assertEquals(listOf("1942", "~Tilde", "ドラえもん", "Alpha", "École", "Zelda"), titles(sorted))
+        assertEquals(4, LibraryTable.jump(sorted, 3, 1))
+        assertEquals(
+            listOf("Zelda", "École", "Alpha", "ドラえもん", "~Tilde", "1942"),
+            titles(sorted(rows, SortKey(Column.GAME, descending = true))),
+        )
+    }
 }

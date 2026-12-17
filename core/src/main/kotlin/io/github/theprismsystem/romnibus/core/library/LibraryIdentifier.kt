@@ -119,8 +119,12 @@ class LibraryIdentifier(
         val datName = (listOfNotNull(platform.dat) + platform.datAliases).firstOrNull { dats.active(it) != null }
         val entries = tracks.sortedBy { it.relPath }.mapNotNull { it.hashed().mainEntry }
         val match = datName?.let { discs.identify(entries, it) }
+        // With its entries emptied the sheet reads as unhashed, but its tracks were hashed and matched nothing.
         return match?.let { Identity(MatchKind.HASH, datGame = it.game, disc = it) }
-            ?: identifier.identify(sheet.hashed().copy(entries = emptyList()), platform)
+            ?: identifier
+                .identify(sheet.hashed().copy(entries = emptyList()), platform)
+                .takeIf { it.kind != MatchKind.UNHASHED }
+            ?: Identity()
     }
 
     /**

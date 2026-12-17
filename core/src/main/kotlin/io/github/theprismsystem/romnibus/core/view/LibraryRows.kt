@@ -60,7 +60,7 @@ class LibraryRows(
         identity: Identity?,
         trackSize: Long,
     ): LibraryRow {
-        val title = identity?.datGame ?: file.relPath.substringAfterLast('/')
+        val title = identity?.arcade?.description ?: identity?.datGame ?: file.relPath.substringAfterLast('/')
         val name = parseName(title)
         return LibraryRow(
             fileId = file.id,
@@ -69,7 +69,7 @@ class LibraryRows(
             relPath = file.relPath,
             kind = file.kind,
             container = file.container,
-            hashes = file.entries.maxByOrNull { it.size },
+            hashes = file.hashed().mainEntry,
             title = title,
             matched = identity?.kind in MATCHED,
             regions = name.regions.map { it.label },
