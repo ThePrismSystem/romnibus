@@ -68,12 +68,11 @@ internal class FolderScanner(
             if (storage.stat(step.root) == null) {
                 FolderWalk(emptyList(), listOf(UNREACHABLE))
             } else {
+                // By exact name: shared storage and FAT cards find a name in any case, so after a folder is renamed in
+                // case only, a lookup by the old name would walk the same files again under it.
+                val folder = storage.list(step.root).firstOrNull { it.isDirectory && it.name == step.folder }
                 val walk =
-                    storage
-                        .child(
-                            step.root,
-                            step.folder,
-                        )?.let { walker.walk(PlatformFolder(step.folder, it, platform)) }
+                    folder?.let { walker.walk(PlatformFolder(step.folder, it.ref, platform)) }
                         ?: FolderWalk(emptyList(), emptyList())
                 if (storage.stat(step.root) == null) walk.copy(errors = walk.errors + UNREACHABLE) else walk
             }

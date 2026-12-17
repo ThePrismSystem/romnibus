@@ -399,6 +399,18 @@ class ScanStepsTest {
         }
 
     @Test
+    fun aFolderRenamedOnlyInCaseIsWalkedOnce() =
+        runTest {
+            storage.caseInsensitive = true
+            file("snes/a.sfc")
+            scan("snes")
+            assertTrue(File(libDir, "snes").renameTo(File(libDir, "SNES")))
+            scan("SNES", "snes")
+            assertEquals(emptyList(), rows("snes"))
+            assertEquals(listOf("a.sfc"), rows("SNES").map { it.relPath })
+        }
+
+    @Test
     fun anOlderScanResumedLaterKeepsRowsANewerScanSaw() =
         runTest {
             file("snes/a.sfc")
@@ -437,6 +449,17 @@ class ScanStepsTest {
             storage.crashOnSecondRead = null
             scan("psx")
             assertEquals(FileKind.TRACK, row("psx", "Game (Track 1).bin").kind)
+        }
+
+    @Test
+    fun aDeletedFolderIsPrunedEvenWithAFileInItsPlace() =
+        runTest {
+            file("snes/a.sfc")
+            scan("snes")
+            assertTrue(File(libDir, "snes").deleteRecursively())
+            File(libDir, "snes").writeText("not a folder")
+            scan("snes")
+            assertEquals(emptyList(), rows("snes"))
         }
 
     @Test
@@ -538,6 +561,9 @@ class ScanStepsTest {
         private val reads = mutableMapOf<String, Int>()
         var dropKeys = false
 
+        /** Finds a child whatever its case, as FAT cards and Android's shared storage do. */
+        var caseInsensitive = false
+
         /** Lists this folder as empty, as a provider does once its card is pulled, and from then on nothing exists. */
         var vanishOn: String? = null
         private var gone = false
@@ -550,6 +576,16 @@ class ScanStepsTest {
         }
 
         override fun stat(ref: Ref): Entry? = if (gone) null else inner.stat(ref)?.let(::rekey)
+
+        override fun child(
+            dir: Ref,
+            name: String,
+        ): Ref? =
+            if (caseInsensitive) {
+                inner.list(dir).firstOrNull { it.name.equals(name, ignoreCase = true) }?.ref
+            } else {
+                inner.child(dir, name)
+            }
 
         override fun openRead(ref: Ref): InputStream {
             fail(ref)

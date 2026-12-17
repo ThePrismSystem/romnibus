@@ -67,7 +67,7 @@ class RomnibusApp : Application() {
 
     // Paths for folders reached with all-files access, documents for folders granted through
     // the system picker.
-    private val storage: Storage by lazy {
+    val storage: Storage by lazy {
         val storageManager = getSystemService(StorageManager::class.java)
         RoutingStorage(
             paths = PathStorage(volumeOf = { storageManager.getStorageVolume(it.toFile())?.uuid ?: "primary" }),
