@@ -40,6 +40,18 @@ The Android steps need JDK 17 and `ANDROID_HOME`; Gradle comes from the wrapper.
 A new required check goes in `.github/repo-standards.json`, then `apply-settings.sh` from
 new-repo-templating applies it.
 
+## Storage
+
+Every file operation goes through `Storage` in `core`. `PathStorage` works on file system
+paths, for folders reached with all-files access and later for the desktop app. `SafStorage` in
+`app` works on document URIs, for folders the user grants through the system picker.
+`RoutingStorage` sends `content://` refs to `SafStorage` and paths to `PathStorage`. Both
+backends pass the contract tests in `core/src/testFixtures` (`StorageContract`): `PathStorage`
+on the JVM and `SafStorage` on the device, against `TestDocumentsProvider`. That's a debug-only
+documents provider with two roots that acts like ExternalStorageProvider on casefolded storage or
+a FAT card: a name is taken whatever its case, a taken name becomes `name (1)`, and characters
+FAT can't hold become `_`. It's enabled only while the test runs.
+
 ## Emulator
 
 Instrumented tests need two displays, like the Thor. The `romnibus-thor` emulator has a
