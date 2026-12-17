@@ -2,6 +2,7 @@
 
 package io.github.theprismsystem.romnibus.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -37,13 +38,17 @@ private const val BANG_BOTTOM = 0.66f
 private const val DOT_CENTRE = 0.8f
 private const val DOT_RADIUS = 0.7f
 
-/** A job's progress: its name in bold, "1,204 of 2,980" at the right, and a 6 dp ink bar on track grey. */
+/**
+ * A job's progress: its name in bold, its [figures] (by default "1,204 of 2,980") at the right, and a 6 dp ink bar on
+ * track grey.
+ */
 @Composable
 fun ProgressStrip(
     name: String,
     done: Int,
     total: Int,
     modifier: Modifier = Modifier,
+    @StringRes figures: Int = R.string.progress_figures,
 ) {
     val colors = timetable
     val numbers = NumberFormat.getIntegerInstance()
@@ -59,7 +64,7 @@ fun ProgressStrip(
                 modifier = Modifier.weight(1f),
             )
             Text(
-                stringResource(R.string.progress_figures, numbers.format(done), numbers.format(total)),
+                stringResource(figures, numbers.format(done), numbers.format(total)),
                 style = TimetableType.secondary,
                 color = colors.ink,
             )

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <application>
+        <!-- OkHttp, through MockWebServer, declares this provider, but the test APK leaves out the classes the app
+             already has, so it can't load it. ActivityScenario opens an empty activity in the test APK's own process
+             when it closes; that process crashed, and its dialog took the keys from the table in later tests. -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            tools:node="remove" />
+    </application>
+</manifest>

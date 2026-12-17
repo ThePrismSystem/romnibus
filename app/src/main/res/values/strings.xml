@@ -23,4 +23,33 @@
     <!-- Progress figures, such as "1,204 of 2,980". -->
     <string name="progress_figures">%1$s of %2$s</string>
     <string name="failed">Failed</string>
+    <string name="hint_pause">Pause</string>
+    <string name="hint_continue">Continue</string>
+    <string name="job_scan">Scan the library</string>
+    <string name="job_data_pack">Install the data pack</string>
+    <!-- A job's progress, such as "12 of 40 steps". -->
+    <string name="progress_steps">%1$s of %2$s steps</string>
+    <!-- The top band's counts, such as "788 games in 3,412 files". -->
+    <string name="games_in_files">%1$s in %2$s</string>
+    <plurals name="games">
+        <item quantity="one">%s game</item>
+        <item quantity="other">%s games</item>
+    </plurals>
+    <plurals name="files">
+        <item quantity="one">%s file</item>
+        <item quantity="other">%s files</item>
+    </plurals>
+    <string name="hide">Hide</string>
+    <string name="actions_title">Actions</string>
+    <string name="action_swap">Swap screens</string>
+    <string name="action_one_screen">Use one screen</string>
+    <string name="action_both_screens">Use both screens</string>
+    <string name="action_show_panels">Show the panels</string>
+    <string name="action_buttons_xbox">Buttons: Xbox layout</string>
+    <string name="action_buttons_standard">Buttons: Standard layout</string>
+    <string name="resume_title">Romnibus closed before these jobs finished</string>
+    <string name="resume_body">Each one picks up after its last finished step. Mark any you want to keep paused.</string>
+    <string name="resume_continues">Continues</string>
+    <string name="resume_stays_paused">Stays paused</string>
+    <string name="resume_continue">Continue</string>
 </resources>

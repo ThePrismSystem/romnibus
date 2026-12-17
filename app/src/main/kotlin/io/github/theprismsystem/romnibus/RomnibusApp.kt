@@ -19,6 +19,13 @@ import io.github.theprismsystem.romnibus.core.pack.UrlConnectionHttp
 import io.github.theprismsystem.romnibus.core.storage.PathStorage
 import io.github.theprismsystem.romnibus.core.storage.Ref
 import io.github.theprismsystem.romnibus.core.storage.Storage
+import io.github.theprismsystem.romnibus.core.view.JobsView
+import io.github.theprismsystem.romnibus.core.view.LibraryRows
+import io.github.theprismsystem.romnibus.core.view.LibraryView
+import io.github.theprismsystem.romnibus.core.view.ViewStateStore
+import io.github.theprismsystem.romnibus.shell.DisplayScreens
+import io.github.theprismsystem.romnibus.shell.ScreenSource
+import io.github.theprismsystem.romnibus.shell.Shell
 import io.github.theprismsystem.romnibus.storage.RoutingStorage
 import io.github.theprismsystem.romnibus.storage.SafStorage
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -60,6 +67,33 @@ class RomnibusApp : Application() {
         val logFailure = CoroutineExceptionHandler { _, error -> Log.e(TAG, "The job queue stopped", error) }
         JobRunner(engine, CoroutineScope(SupervisorJob() + logFailure))
     }
+
+    // Work for the screens that outlives any one activity: the library view and the shell.
+    private val screensScope: CoroutineScope by lazy {
+        CoroutineScope(
+            SupervisorJob() + CoroutineExceptionHandler { _, error -> Log.e(TAG, "A screen task failed", error) },
+        )
+    }
+
+    private var screenSource: ScreenSource? = null
+
+    /** The displays; a test may set its own before starting an activity. */
+    var screens: ScreenSource
+        get() = screenSource ?: DisplayScreens(this).also { screenSource = it }
+        set(value) {
+            screenSource = value
+        }
+
+    /** The one library view both screens share. */
+    val libraryView: LibraryView by lazy { LibraryView(LibraryRows(library), ViewStateStore(database), screensScope) }
+
+    val jobs: JobsView by lazy { JobsView(journal) }
+
+    val shell: Shell by lazy { Shell(this, screensScope) }
+
+    /** Whether this process has asked about jobs a closed app left unfinished, or found none to ask about. */
+    @Volatile
+    var resumeAsked = false
 
     private companion object {
         const val TAG = "Romnibus"

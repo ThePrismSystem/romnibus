@@ -95,4 +95,6 @@ fun hintLabel(action: HintAction): Int =
         HintAction.SPACE -> R.string.hint_space
         HintAction.DONE -> R.string.hint_done
         HintAction.CANCEL -> R.string.hint_cancel
+        HintAction.PAUSE -> R.string.hint_pause
+        HintAction.CONTINUE -> R.string.hint_continue
     }
