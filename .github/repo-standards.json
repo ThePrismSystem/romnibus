@@ -1,0 +1,37 @@
+{
+  "addons": [],
+  "visibility": "public",
+  "codeScanning": true,
+  "coverage": false,
+  "requiredChecks": [
+    {
+      "context": "gitleaks",
+      "integration_id": 15368
+    },
+    {
+      "context": "zizmor",
+      "integration_id": 15368
+    },
+    {
+      "context": "actionlint",
+      "integration_id": 15368
+    },
+    {
+      "context": "typos",
+      "integration_id": 15368
+    },
+    {
+      "context": "markdownlint",
+      "integration_id": 15368
+    },
+    {
+      "context": "conventional-commits",
+      "integration_id": 15368
+    },
+    {
+      "context": "analyze (actions)",
+      "integration_id": 15368
+    }
+  ],
+  "repoSettings": {}
+}
