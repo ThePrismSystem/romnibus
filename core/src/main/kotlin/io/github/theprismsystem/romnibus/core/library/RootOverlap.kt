@@ -18,13 +18,19 @@ object RootOverlap {
         return roots.firstOrNull { Place.of(it.ref).overlaps(place) }
     }
 
+    /** Whether [outer] is [inner] or a folder above it. */
+    fun holds(
+        outer: Ref,
+        inner: Ref,
+    ): Boolean = Place.of(outer).holds(Place.of(inner))
+
     /** Whether [a] and [b] name the same folder, such as a path with and without its trailing slash. */
     fun same(
         a: Ref,
         b: Ref,
     ): Boolean = Place.of(a) == Place.of(b)
 
-    /** The folder's path on its volume: the whole path for a path, or the path in a document id such as `primary:Roms`. */
+    /** The folder's path on its volume: a path as it is, or the path in a document id such as `primary:Roms`. */
     fun path(ref: Ref): String = Place.of(ref).folders.joinToString("/", prefix = "/")
 
     /**
@@ -36,10 +42,10 @@ object RootOverlap {
         val volume: String,
         val folders: List<String>,
     ) {
-        fun overlaps(other: Place) =
-            space == other.space && volume == other.volume && (holds(other) || other.holds(this))
+        fun overlaps(other: Place) = holds(other) || other.holds(this)
 
-        private fun holds(other: Place) = other.folders.take(folders.size) == folders
+        fun holds(other: Place) =
+            space == other.space && volume == other.volume && other.folders.take(folders.size) == folders
 
         companion object {
             fun of(ref: Ref): Place =

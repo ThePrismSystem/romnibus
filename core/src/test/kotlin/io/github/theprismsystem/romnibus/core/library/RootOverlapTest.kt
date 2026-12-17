@@ -67,6 +67,15 @@ class RootOverlapTest {
     }
 
     @Test
+    fun aFolderHoldsWhatIsInsideIt() {
+        assertEquals(true, RootOverlap.holds(Ref("/roms"), Ref("/roms/snes")))
+        assertEquals(false, RootOverlap.holds(Ref("/roms/snes"), Ref("/roms")))
+        assertEquals(false, RootOverlap.holds(Ref("/roms"), Ref("/roms2")))
+        assertEquals(true, RootOverlap.holds(Ref(tree("primary:")), Ref(tree("primary:Roms"))))
+        assertEquals(false, RootOverlap.holds(Ref(tree("primary:")), Ref("/storage/emulated/0")))
+    }
+
+    @Test
     fun aRootShowsItsPathOnItsVolume() {
         assertEquals("/Roms/snes", RootOverlap.path(Ref(tree("primary:Roms/snes"))))
         assertEquals("/", RootOverlap.path(Ref(tree("primary:"))))

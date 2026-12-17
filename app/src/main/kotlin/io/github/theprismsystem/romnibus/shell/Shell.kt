@@ -8,8 +8,9 @@ import io.github.theprismsystem.romnibus.DeviceOnly
 import io.github.theprismsystem.romnibus.LibraryScans
 import io.github.theprismsystem.romnibus.RomnibusApp
 import io.github.theprismsystem.romnibus.core.jobs.JobId
+import io.github.theprismsystem.romnibus.core.pack.DataPackException
+import io.github.theprismsystem.romnibus.core.pack.PackCheck
 import io.github.theprismsystem.romnibus.core.view.ButtonLayout
-import io.github.theprismsystem.romnibus.core.view.JobLine
 import io.github.theprismsystem.romnibus.core.view.PadButton
 import io.github.theprismsystem.romnibus.core.view.ScreenMode
 import io.github.theprismsystem.romnibus.core.view.ViewCommand
@@ -104,6 +105,17 @@ class Shell(
                     PadButton.START -> proceed()
                     else -> Unit
                 }
+            is Overlay.Roots -> app.roots.key(open, button)
+            is Overlay.Pack ->
+                when (button) {
+                    PadButton.A ->
+                        (open.state as? PackState.Found)?.let { found ->
+                            close()
+                            scope.launch(Dispatchers.Main) { app.dataPacks.install(found.check) }
+                        }
+                    PadButton.B -> close()
+                    else -> Unit
+                }
         }
         return true
     }
@@ -113,6 +125,8 @@ class Shell(
         val view = app.libraryView
         when (action) {
             MenuAction.SCAN -> scan()
+            MenuAction.LIBRARY_FOLDERS -> app.roots.open()
+            MenuAction.DATA_PACK -> checkPack()
             MenuAction.SWAP -> view.send(ViewInput.SwapScreens)
             MenuAction.ONE_SCREEN -> view.send(ViewInput.SetScreens(ScreenMode.ONE))
             MenuAction.BOTH_SCREENS -> view.send(ViewInput.SetScreens(ScreenMode.AUTO))
@@ -126,9 +140,30 @@ class Shell(
         opened.value = null
     }
 
-    /** Opens the resume prompt over [jobs], which a closed app left queued or running. */
-    fun ask(jobs: List<JobLine>) {
-        opened.value = Overlay.Resume(jobs)
+    /** Opens [overlay] over the library, in place of any other. */
+    fun show(overlay: Overlay) {
+        opened.value = overlay
+    }
+
+    /**
+     * Checks the newest data pack against the platforms in the library's folders and shows what it found, or why it
+     * couldn't be fetched. A result that comes after the prompt was closed is dropped.
+     */
+    fun checkPack() {
+        val checking = Overlay.Pack(PackState.Checking)
+        show(checking)
+        scope.launch(Dispatchers.Main) {
+            val state =
+                try {
+                    when (val check = app.dataPacks.checkLibrary()) {
+                        is PackCheck.Available -> PackState.Found(check)
+                        PackCheck.UpToDate -> PackState.UpToDate
+                    }
+                } catch (e: DataPackException) {
+                    PackState.Failed(e.message.orEmpty())
+                }
+            if (opened.value == checking) show(Overlay.Pack(state))
+        }
     }
 
     /** Marks the job [id] to stay paused, or unmarks it, and focuses it. */

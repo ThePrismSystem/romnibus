@@ -114,7 +114,7 @@ class DataPackUpdatesTest {
         val check = assertIs<PackCheck.Available>(runBlocking { updates().check(listOf("snes")) })
         assertEquals(listOf(file), check.files)
 
-        awaitDone(updates().install(check))
+        awaitDone(runBlocking { updates().install(check) })
 
         assertEquals(file.contentSha256, app.dats.active(SNES)?.sha256)
         assertEquals(PackCheck.UpToDate, runBlocking { updates().check(listOf("snes")) })

@@ -3,6 +3,7 @@ package io.github.theprismsystem.romnibus.shell
 import androidx.annotation.StringRes
 import io.github.theprismsystem.romnibus.R
 import io.github.theprismsystem.romnibus.core.jobs.JobId
+import io.github.theprismsystem.romnibus.core.pack.PackCheck
 import io.github.theprismsystem.romnibus.core.view.ButtonLayout
 import io.github.theprismsystem.romnibus.core.view.Hint
 import io.github.theprismsystem.romnibus.core.view.HintAction
@@ -11,6 +12,7 @@ import io.github.theprismsystem.romnibus.core.view.LibraryScreen
 import io.github.theprismsystem.romnibus.core.view.PadButton
 import io.github.theprismsystem.romnibus.core.view.ScreenMode
 import io.github.theprismsystem.romnibus.core.view.ViewState
+import io.github.theprismsystem.romnibus.roots.RootsPage
 
 /** The job queue as the screens show it, read again once a second while a screen is started. */
 data class JobsNow(
@@ -33,10 +35,39 @@ sealed interface Overlay {
         val paused: Set<JobId> = emptySet(),
         override val focus: Int = 0,
     ) : Overlay
+
+    /** The library folders screen at [page]. */
+    data class Roots(
+        val page: RootsPage,
+        override val focus: Int = 0,
+    ) : Overlay
+
+    /** A data pack check and what it found. */
+    data class Pack(
+        val state: PackState,
+    ) : Overlay {
+        override val focus: Int = 0
+    }
+}
+
+/** Where a data pack check is. */
+sealed interface PackState {
+    data object Checking : PackState
+
+    data class Found(
+        val check: PackCheck.Available,
+    ) : PackState
+
+    data object UpToDate : PackState
+
+    /** The pack couldn't be fetched, for the plain [reason] given. */
+    data class Failed(
+        val reason: String,
+    ) : PackState
 }
 
 /** What the actions menu can do. The button layout entries name the layout in use; choosing one switches it. */
-enum class MenuAction { SCAN, SWAP, ONE_SCREEN, BOTH_SCREENS, SHOW_PANELS, XBOX, STANDARD }
+enum class MenuAction { SCAN, LIBRARY_FOLDERS, DATA_PACK, SWAP, ONE_SCREEN, BOTH_SCREENS, SHOW_PANELS, XBOX, STANDARD }
 
 /**
  * The actions for [state]: scanning always; swapping and the choice of one or two screens when a second display is
@@ -48,6 +79,8 @@ fun menuActions(
 ): List<MenuAction> =
     buildList {
         add(MenuAction.SCAN)
+        add(MenuAction.LIBRARY_FOLDERS)
+        add(MenuAction.DATA_PACK)
         val both = twoScreens && state.screens == ScreenMode.AUTO
         if (both) add(MenuAction.SWAP)
         if (twoScreens) add(if (both) MenuAction.ONE_SCREEN else MenuAction.BOTH_SCREENS)
@@ -59,6 +92,8 @@ fun menuActions(
 fun actionLabel(action: MenuAction): Int =
     when (action) {
         MenuAction.SCAN -> R.string.job_scan
+        MenuAction.LIBRARY_FOLDERS -> R.string.action_library_folders
+        MenuAction.DATA_PACK -> R.string.action_data_pack
         MenuAction.SWAP -> R.string.action_swap
         MenuAction.ONE_SCREEN -> R.string.action_one_screen
         MenuAction.BOTH_SCREENS -> R.string.action_both_screens
@@ -86,7 +121,23 @@ fun hintsFor(
                 Hint(PadButton.A, HintAction.PAUSE),
                 Hint(PadButton.START, HintAction.CONTINUE, primary = true),
             )
+        is Overlay.Roots -> rootsHints(overlay.page)
+        is Overlay.Pack ->
+            buildList {
+                add(Hint(PadButton.B, HintAction.CLOSE))
+                if (overlay.state is PackState.Found) add(Hint(PadButton.A, HintAction.INSTALL, primary = true))
+            }
     }
+
+// In the browser, Y uses the folder it's in; at the top it lists volumes, which A opens.
+private fun rootsHints(page: RootsPage): List<Hint> {
+    val inside = page is RootsPage.Browse && page.at != null
+    return listOf(
+        Hint(PadButton.UP, HintAction.MOVE),
+        Hint(PadButton.B, if (page is RootsPage.Roots) HintAction.CLOSE else HintAction.BACK),
+        if (inside) Hint(PadButton.A, HintAction.CHOOSE) else Hint(PadButton.A, HintAction.CHOOSE, primary = true),
+    ) + listOfNotNull(Hint(PadButton.Y, HintAction.USE_FOLDER, primary = true).takeIf { inside })
+}
 
 /** What a job is called on every screen: in the queue, the strip, the prompt and the hint that starts it. */
 @StringRes

@@ -68,6 +68,7 @@ class ShellTest {
 
     @Before
     fun setUp() {
+        app.rootsOffered = true
         app.shell.close()
         resetView()
     }
