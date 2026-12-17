@@ -53,7 +53,7 @@ CREATE INDEX dat_rom_by_game ON dat_rom(game_id);
 
 -- The library: roots, scans, files and their identities.
 CREATE TABLE library_root (
-  id INTEGER NOT NULL PRIMARY KEY,
+  id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
   ref TEXT NOT NULL UNIQUE,
   volume TEXT NOT NULL,
   added_at INTEGER NOT NULL

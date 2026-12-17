@@ -1,6 +1,7 @@
 package io.github.theprismsystem.romnibus
 
 import android.os.SystemClock
+import android.provider.DocumentsContract
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -13,6 +14,7 @@ import io.github.theprismsystem.romnibus.core.pack.PackCheck
 import io.github.theprismsystem.romnibus.core.pack.PackFile
 import io.github.theprismsystem.romnibus.core.pack.UrlConnectionHttp
 import io.github.theprismsystem.romnibus.core.storage.Hashing
+import io.github.theprismsystem.romnibus.core.storage.Ref
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
@@ -104,6 +106,23 @@ class DataPackUpdatesTest {
             check(state != JobState.FAILED) { "the job failed: ${app.journal.steps(id).mapNotNull { it.error }}" }
             check(SystemClock.uptimeMillis() < deadline) { "the job is $state, not done" }
             SystemClock.sleep(POLL_MILLIS)
+        }
+    }
+
+    @Test
+    fun aFolderThatCantBeReadIsLeftOutOfTheLibraryCheck() {
+        // A picked folder whose grant is gone, which Android refuses to list.
+        val id = "primary:NoGrant-${UUID.randomUUID()}"
+        val tree = DocumentsContract.buildTreeDocumentUri("com.android.externalstorage.documents", id)
+        val lost =
+            app.library.roots.add(
+                Ref(DocumentsContract.buildDocumentUriUsingTree(tree, id).toString()),
+                "primary",
+            )
+        try {
+            assertIs<PackCheck>(runBlocking { updates().checkLibrary() })
+        } finally {
+            app.library.roots.remove(lost.id)
         }
     }
 

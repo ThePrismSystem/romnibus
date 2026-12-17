@@ -3,7 +3,9 @@ package io.github.theprismsystem.romnibus.core.library
 import io.github.theprismsystem.romnibus.core.storage.Ref
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class RootOverlapTest {
     private fun root(
@@ -61,9 +63,10 @@ class RootOverlapTest {
     }
 
     @Test
-    fun aPathAndATreeAreNotCompared() {
-        assertNull(RootOverlap.of(Ref(tree("primary:Roms")), listOf(root("/"))))
-        assertNull(RootOverlap.of(Ref("/storage/emulated/0/Roms"), listOf(root(tree("primary:")))))
+    fun aPathAndATreeOfAnotherProviderAreNotCompared() {
+        assertNull(RootOverlap.of(Ref("content://com.example.documents/tree/primary%3ARoms"), listOf(root("/"))))
+        val shared = root(tree("primary:"))
+        assertEquals(shared, RootOverlap.of(Ref("/storage/emulated/0/Roms"), listOf(shared)))
     }
 
     @Test
@@ -72,7 +75,7 @@ class RootOverlapTest {
         assertEquals(false, RootOverlap.holds(Ref("/roms/snes"), Ref("/roms")))
         assertEquals(false, RootOverlap.holds(Ref("/roms"), Ref("/roms2")))
         assertEquals(true, RootOverlap.holds(Ref(tree("primary:")), Ref(tree("primary:Roms"))))
-        assertEquals(false, RootOverlap.holds(Ref(tree("primary:")), Ref("/storage/emulated/0")))
+        assertEquals(true, RootOverlap.holds(Ref(tree("primary:")), Ref("/storage/emulated/0")))
     }
 
     @Test
@@ -85,5 +88,18 @@ class RootOverlapTest {
 
     private companion object {
         const val EXTERNAL = "com.android.externalstorage.documents"
+    }
+
+    @Test
+    fun aPickedFolderOnSharedStorageMeetsItsPath() {
+        val picked = Ref("content://com.android.externalstorage.documents/tree/primary%3ARoms")
+        assertTrue(RootOverlap.same(picked, Ref("/storage/emulated/0/Roms/")))
+        assertTrue(RootOverlap.holds(picked, Ref("/storage/emulated/0/Roms/snes")))
+        val card = Ref("content://com.android.externalstorage.documents/tree/1234-ABCD%3A")
+        assertTrue(RootOverlap.holds(card, Ref("/storage/1234-ABCD/Roms")))
+        assertFalse(RootOverlap.holds(card, Ref("/storage/emulated/0/Roms")))
+        val other = Ref("content://com.example.documents/tree/primary%3ARoms")
+        assertFalse(RootOverlap.same(other, Ref("/storage/emulated/0/Roms")))
+        assertEquals("/Roms", RootOverlap.path(picked))
     }
 }

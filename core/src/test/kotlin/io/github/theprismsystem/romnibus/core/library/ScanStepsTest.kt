@@ -240,6 +240,63 @@ class ScanStepsTest {
         }
 
     @Test
+    fun aStepResumedAfterItsRootWentClearsWhatItWrote() =
+        runTest {
+            val scanId = library.scans.start()
+            library.roots.remove(root.id)
+            // What a step killed after the root went, before it could clear its rows, leaves behind.
+            library.files.save(
+                FileRecord(
+                    root.id,
+                    "snes",
+                    "snes",
+                    "a.sfc",
+                    Ref(File(libDir, "snes/a.sfc").path),
+                    1,
+                    1,
+                    null,
+                    FileKind.ROM,
+                    Container.RAW,
+                    "-",
+                    emptyList(),
+                    null,
+                ),
+                scanId,
+            )
+            steps.run(context, ScanFolderStep(scanId, root.id, root.ref, "snes"))
+            assertEquals(emptyList(), rows("snes"))
+        }
+
+    @Test
+    fun aPickedFolderRemovedMidWalkEndsTheStepQuietly() =
+        runTest {
+            file("snes/a.sfc")
+            file("snes/sub/b.sfc")
+            val scanId = library.scans.start()
+            // Removing a picked folder gives back its grant, and the provider then refuses to list it.
+            storage.onList = {
+                if (it.id.endsWith("/snes/sub")) {
+                    library.roots.remove(root.id)
+                    throw SecurityException("no grant")
+                }
+            }
+            steps.run(context, ScanFolderStep(scanId, root.id, root.ref, "snes"))
+            assertEquals(emptyList(), rows("snes"))
+            assertNull(library.scans.folder(root.id, "snes"))
+        }
+
+    @Test
+    fun aKeptFolderThatRefusesTheWalkFailsTheStep() =
+        runTest {
+            file("snes/a.sfc")
+            val scanId = library.scans.start()
+            storage.onList = { if (it.id.endsWith("/snes")) throw SecurityException("no grant") }
+            assertFailsWith<SecurityException> {
+                steps.run(context, ScanFolderStep(scanId, root.id, root.ref, "snes"))
+            }
+        }
+
+    @Test
     fun aFileMovedToAFolderWalkedLaterKeepsItsRow() =
         runTest {
             val a = file("snes/a.sfc")

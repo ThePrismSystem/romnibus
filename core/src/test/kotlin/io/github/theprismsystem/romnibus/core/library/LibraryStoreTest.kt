@@ -24,6 +24,7 @@ import java.util.Properties
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -65,6 +66,14 @@ class LibraryStoreTest {
                 QueryResult.Value(cursor.getString(0))
             }, 0)
             .value
+
+    @Test
+    fun aRemovedRootsIdIsNeverGivenToAnother() {
+        val newest = store.roots.add(Ref("/games"), "primary")
+        store.roots.remove(newest.id)
+        // Steps queued for the removed root still carry its id, so another root mustn't answer to it.
+        assertNotEquals(newest.id, store.roots.add(Ref("/more"), "primary").id)
+    }
 
     @Test
     fun addingAnOverlappingRootIsRefused() {

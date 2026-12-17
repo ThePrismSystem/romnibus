@@ -39,6 +39,9 @@ class DataPackUpdates(
                             walker.platformFolders(root.ref).folders.map { it.name }
                         } catch (_: IOException) {
                             emptyList()
+                        } catch (_: SecurityException) {
+                            // A picked folder whose grant is gone; its scanned folders still count.
+                            emptyList()
                         }
                     onDisk + app.library.scans.folders(root.id)
                 }

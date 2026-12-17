@@ -147,7 +147,7 @@ internal fun <T> RuledLines(
     LaunchedEffect(focus, lines.size) {
         val shown = state.layoutInfo.visibleItemsInfo
         val whole = shown.dropLast(1).any { it.index == focus }
-        if (focus in lines.indices && !whole) state.animateScrollToItem(focus)
+        if (focus in lines.indices && !whole) state.scrollToItem(focus)
     }
     Column(modifier) {
         Box(Modifier.fillMaxWidth().height(HEAD_RULE).background(colors.ink))
