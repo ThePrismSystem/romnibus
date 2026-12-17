@@ -8,6 +8,7 @@ import io.github.theprismsystem.romnibus.core.db.RomnibusDatabase
 import io.github.theprismsystem.romnibus.core.db.openDatabase
 import io.github.theprismsystem.romnibus.core.hash.AltHashes
 import io.github.theprismsystem.romnibus.core.hash.AltKind
+import io.github.theprismsystem.romnibus.core.hash.Container
 import io.github.theprismsystem.romnibus.core.hash.EntryHash
 import io.github.theprismsystem.romnibus.core.hash.HashedFile
 import io.github.theprismsystem.romnibus.core.hash.Hashes
@@ -187,6 +188,28 @@ class IdentifierTest {
                 file("sonicpa.zip", entry("README", 10, "00000001"), entry("sonic.ngc", 2048, "0bad0bad")),
             )
         assertEquals(Misfile("ngpc", MisfileReason.EXCLUSIVE_EXTENSION), id.misfile)
+    }
+
+    @Test
+    fun aDvdChdMatchesItsImageByRawSha1() {
+        val raw = "5a".repeat(20)
+        import(
+            """clrmamepro ( name "Sony - PlayStation 2" ) """ +
+                """game ( name "Game (USA)" rom ( name "Game (USA).iso" size 4700000000 crc 1234abcd sha1 $raw ) )""",
+        )
+        val chd =
+            HashedFile(
+                "Game (USA).chd",
+                Container.CHD,
+                listOf(EntryHash("Game (USA).chd", 4_700_000_000, null, sha1 = raw)),
+                null,
+            )
+        val id = identify("ps2", chd)
+        assertEquals(MatchKind.HASH, id.kind)
+        assertEquals("Game (USA)", id.datGame)
+        // The DAT describes the ISO the CHD was made from, not the CHD's own bytes.
+        assertFalse(id.exactContent)
+        assertNull(id.misfile)
     }
 
     @Test

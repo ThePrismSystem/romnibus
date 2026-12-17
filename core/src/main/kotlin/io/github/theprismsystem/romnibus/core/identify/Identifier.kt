@@ -31,7 +31,8 @@ class Identifier(
                         kind = MatchKind.HASH,
                         datGame = hit.rom.gameName,
                         datRom = hit.rom.romName,
-                        exactContent = hit.altKind == null,
+                        // A CHD hit matches the image it was made from, never the CHD's own bytes.
+                        exactContent = hit.altKind == null && file.container != Container.CHD,
                         altKind = hit.altKind,
                     )
                 platform.kind == PlatformKind.ARCADE -> Identity()
