@@ -23,6 +23,7 @@ class FileSteps(
             is RenameStep -> exists(spec.dir, spec.to) && !exists(spec.dir, spec.from)
             is MoveStep -> exists(spec.toDir, spec.name) && !exists(spec.fromDir, spec.name)
             is DeleteStep -> !exists(spec.dir, spec.name)
+            is DownloadStep, is ImportDatStep -> refuse(spec)
         }
 
     override fun cleanUp(
@@ -49,6 +50,7 @@ class FileSteps(
                 requireLanded(spec.toDir, spec.name)
             }
             is DeleteStep -> delete(spec)
+            is DownloadStep, is ImportDatStep -> refuse(spec)
         }
     }
 
@@ -139,6 +141,9 @@ class FileSteps(
     ) {
         if (!exists(dir, name)) throw VerificationException("storage didn't put the file at $name")
     }
+
+    private fun refuse(spec: StepSpec): Nothing =
+        throw IllegalArgumentException("${spec::class.simpleName} isn't a file step")
 
     private fun requireExists(
         dir: Ref,

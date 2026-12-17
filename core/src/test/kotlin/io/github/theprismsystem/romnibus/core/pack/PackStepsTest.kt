@@ -1,0 +1,184 @@
+package io.github.theprismsystem.romnibus.core.pack
+
+import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import io.github.theprismsystem.romnibus.core.TestClock
+import io.github.theprismsystem.romnibus.core.dat.DatSource
+import io.github.theprismsystem.romnibus.core.dat.DatStore
+import io.github.theprismsystem.romnibus.core.dat.importText
+import io.github.theprismsystem.romnibus.core.db.RomnibusDatabase
+import io.github.theprismsystem.romnibus.core.db.openDatabase
+import io.github.theprismsystem.romnibus.core.jobs.CopyStep
+import io.github.theprismsystem.romnibus.core.jobs.DeleteStep
+import io.github.theprismsystem.romnibus.core.jobs.DownloadStep
+import io.github.theprismsystem.romnibus.core.jobs.ImportDatStep
+import io.github.theprismsystem.romnibus.core.jobs.JobId
+import io.github.theprismsystem.romnibus.core.jobs.MoveStep
+import io.github.theprismsystem.romnibus.core.jobs.RenameStep
+import io.github.theprismsystem.romnibus.core.jobs.StepContext
+import io.github.theprismsystem.romnibus.core.jobs.Volumes
+import io.github.theprismsystem.romnibus.core.jobs.tempName
+import io.github.theprismsystem.romnibus.core.storage.Ref
+import io.github.theprismsystem.romnibus.core.storage.VerificationException
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Rule
+import org.junit.rules.TemporaryFolder
+import java.io.IOException
+import java.util.Properties
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class PackStepsTest {
+    @get:Rule
+    val tmp = TemporaryFolder()
+
+    private val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY, Properties(), RomnibusDatabase.Schema)
+    private val dats = DatStore(openDatabase(driver), TestClock())
+    private val volumes by lazy { Volumes(tmp.root.toPath()) }
+    private val dir by lazy { volumes.dir() }
+    private val dat = PackedDat(datText(NAME, 3), NAME, 3)
+    private val http = FakeHttp(mapOf(URL to dat.asset, SHORT_URL to dat.asset.copyOf(dat.asset.size - 1)))
+    private val steps by lazy { PackSteps(volumes.storage, http, dats) }
+    private val context = StepContext(JobId.random(), 0)
+
+    @After
+    fun close() = driver.close()
+
+    private fun download(
+        url: String = URL,
+        sha256: String = dat.file.sha256,
+    ) = DownloadStep(url, dat.file.size, sha256, dir, FILE)
+
+    private val import by lazy { ImportDatStep(dir, FILE, dat.file.contentSha256, NAME, DatSource.DATA_PACK) }
+
+    @Test
+    fun aDownloadLandsUnderItsName() =
+        runTest {
+            assertFalse(steps.isDone(download()))
+            steps.run(context, download())
+            assertTrue(steps.isDone(download()))
+            assertEquals(listOf(FILE), volumes.names(dir))
+            assertContentEquals(dat.asset, volumes.read(dir, FILE))
+        }
+
+    @Test
+    fun aDownloadWithTheWrongHashFails() =
+        runTest {
+            assertFailsWith<VerificationException> { steps.run(context, download(sha256 = "0".repeat(64))) }
+            assertEquals(emptyList(), volumes.names(dir))
+        }
+
+    @Test
+    fun aShortDownloadFails() =
+        runTest {
+            assertFailsWith<VerificationException> { steps.run(context, download(url = SHORT_URL)) }
+            assertEquals(emptyList(), volumes.names(dir))
+        }
+
+    @Test
+    fun aMissingAssetFails() =
+        runTest {
+            val error =
+                assertFailsWith<DataPackException> {
+                    steps.run(
+                        context,
+                        download(url = "https://example.invalid/gone"),
+                    )
+                }
+            assertTrue("404" in error.message.orEmpty(), error.message)
+            assertEquals(emptyList(), volumes.names(dir))
+        }
+
+    @Test
+    fun anInterruptedDownloadIsCleanedUp() =
+        runTest {
+            http.failAfter = 10
+            assertFailsWith<IOException> { steps.run(context, download()) }
+            assertEquals(emptyList(), volumes.names(dir))
+            // A kill leaves the temp file; clean-up removes it.
+            volumes.write(dir, tempName(context), byteArrayOf(1, 2))
+            steps.cleanUp(context, download())
+            assertEquals(emptyList(), volumes.names(dir))
+        }
+
+    @Test
+    fun aStaleFileIsReplaced() =
+        runTest {
+            volumes.write(dir, FILE, byteArrayOf(1, 2, 3))
+            assertFalse(steps.isDone(download()))
+            steps.run(context, download())
+            assertContentEquals(dat.asset, volumes.read(dir, FILE))
+        }
+
+    @Test
+    fun anImportStoresTheDatAndDeletesTheDownload() =
+        runTest {
+            steps.run(context, download())
+            assertFalse(steps.isDone(import))
+            steps.run(context, import)
+            assertEquals(dat.file.contentSha256, dats.active(NAME)?.sha256)
+            assertEquals(3L, dats.active(NAME)?.games)
+            assertEquals(DatSource.DATA_PACK, dats.active(NAME)?.source)
+            assertEquals(emptyList(), volumes.names(dir))
+            assertTrue(steps.isDone(import))
+        }
+
+    @Test
+    fun anImportKilledBeforeTheDeleteOnlyDeletes() =
+        runTest {
+            steps.run(context, download())
+            steps.run(context, import)
+            volumes.write(dir, FILE, byteArrayOf(1))
+            assertFalse(steps.isDone(import))
+            steps.run(context, import)
+            assertEquals(emptyList(), volumes.names(dir))
+            assertEquals(dat.file.contentSha256, dats.active(NAME)?.sha256)
+        }
+
+    @Test
+    fun anImportIsDoneWhenTheUserImportedTheDat() =
+        runTest {
+            val user = dats.importText(datText(NAME, 1, crcBase = 0x100), DatSource.IMPORTED)
+            assertTrue(steps.isDone(import))
+            steps.run(context, download())
+            steps.run(context, import)
+            assertEquals(user, dats.active(NAME))
+            assertEquals(emptyList(), volumes.names(dir))
+            assertFalse(steps.isDone(import.copy(source = DatSource.IMPORTED)))
+        }
+
+    @Test
+    fun anImportWithoutItsDownloadFails() =
+        runTest {
+            assertFailsWith<IOException> { steps.run(context, import) }
+        }
+
+    @Test
+    fun fileStepsAreRefused() =
+        runTest {
+            val dir = Ref("/r")
+            val fileSteps =
+                listOf(
+                    CopyStep(dir, "a", 1, "ab", dir, "b"),
+                    RenameStep(dir, "a", "b"),
+                    MoveStep(dir, "a", Ref("/t")),
+                    DeleteStep(dir, "a", 1, "ab"),
+                )
+            for (step in fileSteps) {
+                assertFailsWith<IllegalArgumentException> { steps.isDone(step) }
+                assertFailsWith<IllegalArgumentException> { steps.run(context, step) }
+                steps.cleanUp(context, step)
+            }
+        }
+
+    private companion object {
+        const val NAME = "Nintendo - Game Boy"
+        const val FILE = "abc.dat.xz"
+        const val URL = "https://example.invalid/gb.dat.xz"
+        const val SHORT_URL = "https://example.invalid/short.dat.xz"
+    }
+}

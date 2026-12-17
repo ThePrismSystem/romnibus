@@ -1,8 +1,10 @@
 package io.github.theprismsystem.romnibus.core.jobs
 
+import io.github.theprismsystem.romnibus.core.dat.DatSource
 import io.github.theprismsystem.romnibus.core.storage.Ref
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class StepSpecTest {
     @Test
@@ -17,6 +19,15 @@ class StepSpecTest {
             )
 
         specs.forEach { assertEquals(it, StepSpecs.decode(StepSpecs.encode(it))) }
+    }
+
+    @Test
+    fun packStepsRoundTripUnderTheirOps() {
+        val download = DownloadStep("https://x/a.dat.xz", 3, "ab", Ref("/p"), "cd.dat.xz")
+        val import = ImportDatStep(Ref("/p"), "cd.dat.xz", "cd", "Name", DatSource.DATA_PACK)
+        assertTrue(StepSpecs.encode(download).startsWith("""{"op":"download","""))
+        assertTrue(StepSpecs.encode(import).startsWith("""{"op":"import_dat","""))
+        listOf(download, import).forEach { assertEquals(it, StepSpecs.decode(StepSpecs.encode(it))) }
     }
 
     @Test

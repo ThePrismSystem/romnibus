@@ -1,5 +1,6 @@
 package io.github.theprismsystem.romnibus.core.jobs
 
+import io.github.theprismsystem.romnibus.core.dat.DatSource
 import io.github.theprismsystem.romnibus.core.storage.CrossVolumeException
 import io.github.theprismsystem.romnibus.core.storage.NotFoundException
 import io.github.theprismsystem.romnibus.core.storage.Ref
@@ -327,5 +328,21 @@ class FileStepsTest {
             volumes.write(from, "a.bin", bytes(5))
 
             assertFailsWith<VerificationException> { elsewhere.run(context, MoveStep(from, "a.bin", volumes.dir())) }
+        }
+
+    @Test
+    fun packStepsAreRefused() =
+        runTest {
+            val dir = volumes.dir()
+            val packSteps =
+                listOf(
+                    DownloadStep("https://x/a", 1, "ab", dir, "a"),
+                    ImportDatStep(dir, "a", "ab", "A", DatSource.DATA_PACK),
+                )
+            for (step in packSteps) {
+                assertFailsWith<IllegalArgumentException> { steps.isDone(step) }
+                assertFailsWith<IllegalArgumentException> { steps.run(context, step) }
+                steps.cleanUp(context, step)
+            }
         }
 }
