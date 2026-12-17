@@ -49,6 +49,10 @@ jobs:
           cache-disabled: true
       - if: matrix.build-mode == 'manual'
         run: ./gradlew :app:assembleDebug --no-build-cache --no-configuration-cache
+      # Logs what each repository answers for the plugin markers, as in android.yml.
+      - name: Log plugin resolution
+        if: failure() && matrix.build-mode == 'manual'
+        run: ./gradlew help --info --refresh-dependencies --console=plain 2>&1 | grep -E 'gradle\.plugin|Resource missing|HTTP|Could not|not found' || true
       - uses: github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
         with:
           category: /language:${{ matrix.language }}
