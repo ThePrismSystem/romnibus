@@ -18,3 +18,9 @@ ines = "ines"
 fre = "fre"
 # ScreenScraper's systemesListe.php endpoint, named in the platform map's sources.
 systemes = "systemes"
+# ES-DE's folder for Adventure Game Studio games.
+ags = "ags"
+# The Vectrex ROM extension .gam, which ES-DE accepts.
+gam = "gam"
+# RomM's slug for the Sord M5 computer.
+sord = "sord"

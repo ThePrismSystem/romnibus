@@ -18,6 +18,15 @@ object Platforms {
         parsePlatforms(text.use { it.readBytes().decodeToString() })
     }
 
+    /**
+     * The platform a library folder holds: the one whose ES-DE folder is [name], ignoring case, else the first in file
+     * order whose RomM slug is [name]. Several ES-DE folders can share a slug (pcenginecd and tg-cd are both
+     * turbografx-cd), and the first is the long-standing one.
+     */
+    fun forFolder(name: String): PlatformMap? =
+        all.values.firstOrNull { it.folder.equals(name, ignoreCase = true) }
+            ?: all.values.firstOrNull { it.romm.equals(name, ignoreCase = true) }
+
     /** The folder a DAT's files belong in: the pool's home among the platforms using it, else the first by name. */
     fun forDat(datName: String): String? {
         val users = all.values.filter { it.dat == datName }
