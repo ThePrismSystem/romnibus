@@ -141,6 +141,17 @@ class IdentifierTest {
     }
 
     @Test
+    fun aHashMatchOutranksTheExtension() {
+        import(GB, GBC)
+        // A mono Game Boy dump named .gbc: the GB DAT says it's in the right folder, whatever its extension.
+        val tetris = file("Tetris (World).gbc", entry("Tetris (World).gbc", 4096, "66666666", cgbFlag = 0x00))
+        assertNull(identify("gb", tetris).misfile)
+        assertEquals(Misfile("gb", MisfileReason.OTHER_PLATFORM_DAT), identify("gbc", tetris).misfile)
+        val gold = file("Pokemon - Gold Version (USA, Europe).gbc", entry("g.gbc", 4096, "55555555", cgbFlag = 0x80))
+        assertNull(identify("gb", gold).misfile)
+    }
+
+    @Test
     fun dualModeCartFromTheGbDatStaysInGbc() {
         val gbWithYellow =
             GB.removeSuffix("\n") +

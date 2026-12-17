@@ -16,11 +16,13 @@ private const val CGB_DUAL = 0x80
 /**
  * Where a file in [platform]'s folder belongs instead, if anywhere. A Color-only cart in `gb` goes to `gbc`. A hit in
  * another platform's DAT ([foreignFolder]) goes there, except a `gbc` hit for a file in `gb` and a dual-mode cart in
- * `gbc` that hit the `gb` DAT. Otherwise an extension only platforms outside the pool use sends it to its owner.
+ * `gbc` that hit the `gb` DAT. A file no DAT [matched] by hash goes to the owner of an extension only platforms outside
+ * the pool use; a hash match outranks the extension, so a mono Game Boy dump named `.gbc` stays in `gb`.
  */
 internal fun detectMisfile(
     file: HashedFile,
     platform: PlatformMap,
+    matched: Boolean,
     foreignFolder: String?,
 ): Misfile? {
     val cgb = file.mainEntry?.cgbFlag
@@ -30,6 +32,7 @@ internal fun detectMisfile(
     return when {
         inGb && cgb == CGB_ONLY -> Misfile(GBC, MisfileReason.GBC_ONLY)
         foreignFolder != null && !gbcHitInGb && !dualInGbc -> Misfile(foreignFolder, MisfileReason.OTHER_PLATFORM_DAT)
+        matched -> null
         else ->
             extensions(file)
                 .firstNotNullOfOrNull { exclusiveOwner(it, platform) }

@@ -37,7 +37,7 @@ class Identifier(
                 platform.kind == PlatformKind.ARCADE -> Identity()
                 else -> byName(file, main, platform)
             }
-        return identity.copy(misfile = detectMisfile(file, platform, hit?.foreignFolder))
+        return identity.copy(misfile = detectMisfile(file, platform, hit != null, hit?.foreignFolder))
     }
 
     /** A ROM hit; [altKind] is set when it came through the alternate hashes. */
