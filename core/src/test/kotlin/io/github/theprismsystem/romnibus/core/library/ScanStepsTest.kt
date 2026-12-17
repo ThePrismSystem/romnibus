@@ -452,6 +452,17 @@ class ScanStepsTest {
         }
 
     @Test
+    fun aDeletedFolderIsPrunedEvenWithAFileInItsPlace() =
+        runTest {
+            file("snes/a.sfc")
+            scan("snes")
+            assertTrue(File(libDir, "snes").deleteRecursively())
+            File(libDir, "snes").writeText("not a folder")
+            scan("snes")
+            assertEquals(emptyList(), rows("snes"))
+        }
+
+    @Test
     fun aDoneStepIsDone() =
         runTest {
             file("snes/a.sfc")
