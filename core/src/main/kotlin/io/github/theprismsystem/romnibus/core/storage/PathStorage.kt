@@ -146,6 +146,7 @@ class PathStorage(
             isDirectory = attributes.isDirectory,
             size = attributes.size(),
             modifiedMillis = attributes.lastModifiedTime().toMillis(),
+            fileKey = attributes.fileKey()?.toString(),
         )
     }
 }

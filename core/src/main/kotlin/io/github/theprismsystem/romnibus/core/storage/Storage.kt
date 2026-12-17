@@ -19,6 +19,12 @@ data class Entry(
     val isDirectory: Boolean,
     val size: Long,
     val modifiedMillis: Long,
+    /**
+     * The file system's key for the file, such as its device and inode, which a move or rename within the volume
+     * keeps. It's a hint, not proof: a FAT or exFAT card behind Android's FUSE layer can give a deleted file's number
+     * to a new file after a remount. Null when the backend has none: a SAF document's id changes when it moves.
+     */
+    val fileKey: String? = null,
 )
 
 open class StorageException(
