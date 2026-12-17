@@ -1,0 +1,341 @@
+<?xml version="1.0"?>
+<mame build="0.78">
+	<game name="ffight">
+		<description>Final Fight (World)</description>
+		<driver>ffight</driver>
+		<year>1989</year>
+		<manufacturer>Capcom</manufacturer>
+		<rom name="ff30-36.bin" size="131072" crc="f9a5ce83" sha1="0756ae576a1f6d5b8b22f8630dca40ef38567ea6" region="cpu1" offset="0"/>
+		<rom name="ff35-42.bin" size="131072" crc="65f11215" sha1="5045a467f3e228c02b4a355b52f58263ffa90113" region="cpu1" offset="1"/>
+		<rom name="ff31-37.bin" size="131072" crc="e1033784" sha1="38f44434c8befd623953ae23d6e5ff4e201d6627" region="cpu1" offset="40000"/>
+		<rom name="ff36-43.bin" size="131072" crc="995e968a" sha1="de16873d1639ac1738be0937270b108a9914f263" region="cpu1" offset="40001"/>
+		<rom name="ff32-32m.bin" size="524288" crc="c747696e" sha1="d3362dadded31ccb7eaf71ef282d698d18edd722" region="cpu1" offset="80000"/>
+		<rom name="ff05-05m.bin" size="524288" crc="9c284108" sha1="7868f5801347340867720255f8380548ad1a65a7" region="gfx1" offset="0"/>
+		<rom name="ff07-07m.bin" size="524288" crc="a7584dfb" sha1="f7b00a3ca8cb85264ab293089f9f540a8292b49c" region="gfx1" offset="2"/>
+		<rom name="ff01-01m.bin" size="524288" crc="0b605e44" sha1="5ce16af72858a57aefbf6efed820c2c51935882a" region="gfx1" offset="4"/>
+		<rom name="ff03-03m.bin" size="524288" crc="52291cd2" sha1="df5f3d3aa96a7a33ff22f2a31382942c4c4f1111" region="gfx1" offset="6"/>
+		<rom name="ff09-09.bin" size="65536" crc="b8367eb5" sha1="ec3db29fdd6200e9a8f4f8073a7e34aef731354f" region="cpu2" offset="0"/>
+		<rom name="ff18-18.bin" size="131072" crc="375c66e7" sha1="36189e23209ce4ae5d9cbabd1574540d0591e7b3" region="sound1" offset="0"/>
+		<rom name="ff19-19.bin" size="131072" crc="1ef137f9" sha1="974b5e72aa28b87ebfa7438efbdfeda769dedf5e" region="sound1" offset="20000"/>
+		<chip type="cpu" name="68000" clock="10000000"/>
+		<chip type="cpu" soundonly="yes" name="Z80" clock="4000000"/>
+		<chip type="audio" name="YM2151" clock="3579580"/>
+		<chip type="audio" name="MSM6295" clock="7576"/>
+		<chip type="audio" name="Samples"/>
+		<video screen="raster" orientation="horizontal" width="384" height="224" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="3" coins="2"/>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Coin A">
+			<dipvalue name="4 Coins/1 Credit"/>
+			<dipvalue name="3 Coins/1 Credit"/>
+			<dipvalue name="2 Coins/1 Credit"/>
+			<dipvalue name="1 Coin/1 Credit" default="yes"/>
+			<dipvalue name="1 Coin/2 Credits"/>
+			<dipvalue name="1 Coin/3 Credits"/>
+			<dipvalue name="1 Coin/4 Credits"/>
+			<dipvalue name="1 Coin/6 Credits"/>
+		</dipswitch>
+		<dipswitch name="Coin B">
+			<dipvalue name="4 Coins/1 Credit"/>
+			<dipvalue name="3 Coins/1 Credit"/>
+			<dipvalue name="2 Coins/1 Credit"/>
+			<dipvalue name="1 Coin/1 Credit" default="yes"/>
+			<dipvalue name="1 Coin/2 Credits"/>
+			<dipvalue name="1 Coin/3 Credits"/>
+			<dipvalue name="1 Coin/4 Credits"/>
+			<dipvalue name="1 Coin/6 Credits"/>
+		</dipswitch>
+		<dipswitch name="2 Coins to Start, 1 to Continue">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Difficulty Level 1">
+			<dipvalue name="Easiest"/>
+			<dipvalue name="Easier"/>
+			<dipvalue name="Easy"/>
+			<dipvalue name="Normal" default="yes"/>
+			<dipvalue name="Medium"/>
+			<dipvalue name="Hard"/>
+			<dipvalue name="Harder"/>
+			<dipvalue name="Hardest"/>
+		</dipswitch>
+		<dipswitch name="Difficulty Level 2">
+			<dipvalue name="Easy"/>
+			<dipvalue name="Normal" default="yes"/>
+			<dipvalue name="Hard"/>
+			<dipvalue name="Hardest"/>
+		</dipswitch>
+		<dipswitch name="Bonus Life">
+			<dipvalue name="100k" default="yes"/>
+			<dipvalue name="200k"/>
+			<dipvalue name="100k and every 200k"/>
+			<dipvalue name="None"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Lives">
+			<dipvalue name="1"/>
+			<dipvalue name="2" default="yes"/>
+			<dipvalue name="3"/>
+			<dipvalue name="4"/>
+		</dipswitch>
+		<dipswitch name="Free Play">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Freeze">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Flip Screen">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Demo Sounds">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Allow Continue">
+			<dipvalue name="No"/>
+			<dipvalue name="Yes" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Game Mode">
+		</dipswitch>
+		<driver status="good" color="good" sound="good" palettesize="4096"/>
+	</game>
+	<game name="ffightu" cloneof="ffight" romof="ffight">
+		<description>Final Fight (US 900112)</description>
+		<driver>ffightu</driver>
+		<year>1989</year>
+		<manufacturer>Capcom</manufacturer>
+		<rom name="36" size="131072" crc="e2a48af9" sha1="11e06f95bdf575af396dded2b84d858f6c7388f1" region="cpu1" offset="0"/>
+		<rom name="42" size="131072" crc="f4bb480e" sha1="32114df1d2f4f98a4a2280a330c7b6af8ab4d862" region="cpu1" offset="1"/>
+		<rom name="37" size="131072" crc="c371c667" sha1="633977c91a8ff09b7fe83128eced7c4dee9aee1d" region="cpu1" offset="40000"/>
+		<rom name="43" size="131072" crc="2f5771f9" sha1="fb532402bc00b5619a23dfa7e4525f1717020303" region="cpu1" offset="40001"/>
+		<rom name="ff32-32m.bin" merge="ff32-32m.bin" size="524288" crc="c747696e" sha1="d3362dadded31ccb7eaf71ef282d698d18edd722" region="cpu1" offset="80000"/>
+		<rom name="ff05-05m.bin" merge="ff05-05m.bin" size="524288" crc="9c284108" sha1="7868f5801347340867720255f8380548ad1a65a7" region="gfx1" offset="0"/>
+		<rom name="ff07-07m.bin" merge="ff07-07m.bin" size="524288" crc="a7584dfb" sha1="f7b00a3ca8cb85264ab293089f9f540a8292b49c" region="gfx1" offset="2"/>
+		<rom name="ff01-01m.bin" merge="ff01-01m.bin" size="524288" crc="0b605e44" sha1="5ce16af72858a57aefbf6efed820c2c51935882a" region="gfx1" offset="4"/>
+		<rom name="ff03-03m.bin" merge="ff03-03m.bin" size="524288" crc="52291cd2" sha1="df5f3d3aa96a7a33ff22f2a31382942c4c4f1111" region="gfx1" offset="6"/>
+		<rom name="ff09-09.bin" merge="ff09-09.bin" size="65536" crc="b8367eb5" sha1="ec3db29fdd6200e9a8f4f8073a7e34aef731354f" region="cpu2" offset="0"/>
+		<rom name="ff18-18.bin" merge="ff18-18.bin" size="131072" crc="375c66e7" sha1="36189e23209ce4ae5d9cbabd1574540d0591e7b3" region="sound1" offset="0"/>
+		<rom name="ff19-19.bin" merge="ff19-19.bin" size="131072" crc="1ef137f9" sha1="974b5e72aa28b87ebfa7438efbdfeda769dedf5e" region="sound1" offset="20000"/>
+		<chip type="cpu" name="68000" clock="10000000"/>
+		<chip type="cpu" soundonly="yes" name="Z80" clock="4000000"/>
+		<chip type="audio" name="YM2151" clock="3579580"/>
+		<chip type="audio" name="MSM6295" clock="7576"/>
+		<chip type="audio" name="Samples"/>
+		<video screen="raster" orientation="horizontal" width="384" height="224" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="3" coins="2"/>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Coin A">
+			<dipvalue name="4 Coins/1 Credit"/>
+			<dipvalue name="3 Coins/1 Credit"/>
+			<dipvalue name="2 Coins/1 Credit"/>
+			<dipvalue name="1 Coin/1 Credit" default="yes"/>
+			<dipvalue name="1 Coin/2 Credits"/>
+			<dipvalue name="1 Coin/3 Credits"/>
+			<dipvalue name="1 Coin/4 Credits"/>
+			<dipvalue name="1 Coin/6 Credits"/>
+		</dipswitch>
+		<dipswitch name="Coin B">
+			<dipvalue name="4 Coins/1 Credit"/>
+			<dipvalue name="3 Coins/1 Credit"/>
+			<dipvalue name="2 Coins/1 Credit"/>
+			<dipvalue name="1 Coin/1 Credit" default="yes"/>
+			<dipvalue name="1 Coin/2 Credits"/>
+			<dipvalue name="1 Coin/3 Credits"/>
+			<dipvalue name="1 Coin/4 Credits"/>
+			<dipvalue name="1 Coin/6 Credits"/>
+		</dipswitch>
+		<dipswitch name="2 Coins to Start, 1 to Continue">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Difficulty Level 1">
+			<dipvalue name="Easiest"/>
+			<dipvalue name="Easier"/>
+			<dipvalue name="Easy"/>
+			<dipvalue name="Normal" default="yes"/>
+			<dipvalue name="Medium"/>
+			<dipvalue name="Hard"/>
+			<dipvalue name="Harder"/>
+			<dipvalue name="Hardest"/>
+		</dipswitch>
+		<dipswitch name="Difficulty Level 2">
+			<dipvalue name="Easy"/>
+			<dipvalue name="Normal" default="yes"/>
+			<dipvalue name="Hard"/>
+			<dipvalue name="Hardest"/>
+		</dipswitch>
+		<dipswitch name="Bonus Life">
+			<dipvalue name="100k" default="yes"/>
+			<dipvalue name="200k"/>
+			<dipvalue name="100k and every 200k"/>
+			<dipvalue name="None"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Lives">
+			<dipvalue name="1"/>
+			<dipvalue name="2" default="yes"/>
+			<dipvalue name="3"/>
+			<dipvalue name="4"/>
+		</dipswitch>
+		<dipswitch name="Free Play">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Freeze">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Flip Screen">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Demo Sounds">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Allow Continue">
+			<dipvalue name="No"/>
+			<dipvalue name="Yes" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Game Mode">
+		</dipswitch>
+		<driver status="good" color="good" sound="good" palettesize="4096"/>
+	</game>
+	<game runnable="no" name="neogeo">
+		<description>Neo-Geo</description>
+		<year>1990</year>
+		<manufacturer>SNK</manufacturer>
+		<biosset name="euro" description="Europe MVS (Ver. 2)" default="yes"/>
+		<biosset name="euro-s1" description="Europe MVS (Ver. 1)"/>
+		<biosset name="us" description="US MVS (Ver. 2?)"/>
+		<biosset name="us-e" description="US MVS (Ver. 1)"/>
+		<biosset name="asia" description="Asia MVS (Ver. 3)"/>
+		<biosset name="japan" description="Japan MVS (Ver. 3)"/>
+		<biosset name="japan-s2" description="Japan MVS (Ver. 2)"/>
+		<biosset name="unibios33" description="Universe Bios (Hack, Ver. 3.3)"/>
+		<biosset name="unibios20" description="Unibios MVS (Hack, Ver. 2.0)"/>
+		<biosset name="unibios13" description="Unibios MVS (Hack, Ver. 1.3)"/>
+		<biosset name="unibios11" description="Unibios MVS (Hack, Ver. 1.1)"/>
+		<biosset name="unibios10" description="Unibios MVS (Hack, Ver. 1.0)"/>
+		<biosset name="debug" description="Debug MVS (Hack?)"/>
+		<biosset name="asia-aes" description="Asia AES"/>
+		<rom name="sp-s2.sp1" bios="euro" size="131072" crc="9036d879" sha1="4f5ed7105b7128794654ce82b51723e16e389543" region="user1" offset="0"/>
+		<rom name="sp-s.sp1" bios="euro-s1" size="131072" crc="c7f2fa45" sha1="09576ff20b4d6b365e78e6a5698ea450262697cd" region="user1" offset="0"/>
+		<rom name="usa_2slt.bin" bios="us" size="131072" crc="e72943de" sha1="5c6bba07d2ec8ac95776aa3511109f5e1e2e92eb" region="user1" offset="0"/>
+		<rom name="sp-e.sp1" bios="us-e" size="131072" crc="2723a5b5" sha1="5dbff7531cf04886cde3ef022fb5ca687573dcb8" region="user1" offset="0"/>
+		<rom name="asia-s3.rom" bios="asia" size="131072" crc="91b64be3" sha1="720a3e20d26818632aedf2c2fd16c54f213543e1" region="user1" offset="0"/>
+		<rom name="vs-bios.rom" bios="japan" size="131072" crc="f0e8f27d" sha1="ecf01eda815909f1facec62abf3594eaa8d11075" region="user1" offset="0"/>
+		<rom name="sp-j2.sp1" bios="japan-s2" size="131072" crc="acede59c" sha1="b6f97acd282fd7e94d9426078a90f059b5e9dd91" region="user1" offset="0"/>
+		<rom name="uni-bios_3_3.rom" bios="unibios33" size="131072" crc="24858466" sha1="0ad92efb0c2338426635e0159d1f60b4473d0785" region="user1" offset="0"/>
+		<rom name="uni-bios_2_0.rom" bios="unibios20" size="131072" crc="0c12c2ad" region="user1" offset="0"/>
+		<rom name="uni-bios_1_3.rom" bios="unibios13" size="131072" crc="b24b44a0" region="user1" offset="0"/>
+		<rom name="uni-bios_1_1.rom" bios="unibios11" size="131072" crc="5dda0d84" sha1="4153d533c02926a2577e49c32657214781ff29b7" region="user1" offset="0"/>
+		<rom name="uni-bios_1_0.rom" bios="unibios10" size="131072" crc="0ce453a0" sha1="3b4c0cd26c176fc6b26c3a2f95143dd478f6abf9" region="user1" offset="0"/>
+		<rom name="neodebug.rom" bios="debug" size="131072" crc="698ebb7d" sha1="081c49aa8cc7dad5939833dc1b18338321ea0a07" region="user1" offset="0"/>
+		<rom name="neo-epo.bin" bios="asia-aes" size="131072" crc="d27a71f1" sha1="1b3b22092f30c4d1b2c15f04d1670eb1e9fbea07" region="user1" offset="0"/>
+		<rom name="mame.sm1" size="131072" crc="97cf998b" sha1="977387a7c76ef9b21d0b01fa69830e949a9a9626" region="cpu2" offset="0"/>
+		<rom name="mamelo.lo" size="65536" crc="e09e253c" sha1="2b1c719531dac9bb503f22644e6e4236b91e7cfc" region="gfx4" offset="0"/>
+		<rom name="sfix.sfx" size="131072" crc="354029fc" sha1="4ae4bf23b4c2acff875775d4cbff5583893ce2a1" region="gfx2" offset="0"/>
+	</game>
+	<game name="aof" romof="neogeo">
+		<description>Art of Fighting / Ryuuko no Ken</description>
+		<driver>aof</driver>
+		<year>1992</year>
+		<manufacturer>SNK</manufacturer>
+		<biosset name="euro" description="Europe MVS (Ver. 2)" default="yes"/>
+		<biosset name="euro-s1" description="Europe MVS (Ver. 1)"/>
+		<biosset name="us" description="US MVS (Ver. 2?)"/>
+		<biosset name="us-e" description="US MVS (Ver. 1)"/>
+		<biosset name="asia" description="Asia MVS (Ver. 3)"/>
+		<biosset name="japan" description="Japan MVS (Ver. 3)"/>
+		<biosset name="japan-s2" description="Japan MVS (Ver. 2)"/>
+		<biosset name="unibios33" description="Universe Bios (Hack, Ver. 3.3)"/>
+		<biosset name="unibios20" description="Unibios MVS (Hack, Ver. 2.0)"/>
+		<biosset name="unibios13" description="Unibios MVS (Hack, Ver. 1.3)"/>
+		<biosset name="unibios11" description="Unibios MVS (Hack, Ver. 1.1)"/>
+		<biosset name="unibios10" description="Unibios MVS (Hack, Ver. 1.0)"/>
+		<biosset name="debug" description="Debug MVS (Hack?)"/>
+		<biosset name="asia-aes" description="Asia AES"/>
+		<rom name="044-p1.bin" size="524288" crc="ca9f7a6d" sha1="4d28ef86696f7e832510a66d3e8eb6c93b5b91a1" region="cpu1" offset="0"/>
+		<rom name="044-s1.bin" size="131072" crc="89903f39" sha1="a04a0c244a5d5c7a595fcf649107969635a6a8b6" region="gfx1" offset="0"/>
+		<rom name="sfix.sfx" merge="sfix.sfx" size="131072" crc="354029fc" sha1="4ae4bf23b4c2acff875775d4cbff5583893ce2a1" region="gfx2" offset="0"/>
+		<rom name="sp-s2.sp1" merge="sp-s2.sp1" bios="euro" size="131072" crc="9036d879" sha1="4f5ed7105b7128794654ce82b51723e16e389543" region="user1" offset="0"/>
+		<rom name="sp-s.sp1" merge="sp-s.sp1" bios="euro-s1" size="131072" crc="c7f2fa45" sha1="09576ff20b4d6b365e78e6a5698ea450262697cd" region="user1" offset="0"/>
+		<rom name="usa_2slt.bin" merge="usa_2slt.bin" bios="us" size="131072" crc="e72943de" sha1="5c6bba07d2ec8ac95776aa3511109f5e1e2e92eb" region="user1" offset="0"/>
+		<rom name="sp-e.sp1" merge="sp-e.sp1" bios="us-e" size="131072" crc="2723a5b5" sha1="5dbff7531cf04886cde3ef022fb5ca687573dcb8" region="user1" offset="0"/>
+		<rom name="asia-s3.rom" merge="asia-s3.rom" bios="asia" size="131072" crc="91b64be3" sha1="720a3e20d26818632aedf2c2fd16c54f213543e1" region="user1" offset="0"/>
+		<rom name="vs-bios.rom" merge="vs-bios.rom" bios="japan" size="131072" crc="f0e8f27d" sha1="ecf01eda815909f1facec62abf3594eaa8d11075" region="user1" offset="0"/>
+		<rom name="sp-j2.sp1" merge="sp-j2.sp1" bios="japan-s2" size="131072" crc="acede59c" sha1="b6f97acd282fd7e94d9426078a90f059b5e9dd91" region="user1" offset="0"/>
+		<rom name="uni-bios_3_3.rom" merge="uni-bios_3_3.rom" bios="unibios33" size="131072" crc="24858466" sha1="0ad92efb0c2338426635e0159d1f60b4473d0785" region="user1" offset="0"/>
+		<rom name="uni-bios_2_0.rom" merge="uni-bios_2_0.rom" bios="unibios20" size="131072" crc="0c12c2ad" region="user1" offset="0"/>
+		<rom name="uni-bios_1_3.rom" merge="uni-bios_1_3.rom" bios="unibios13" size="131072" crc="b24b44a0" region="user1" offset="0"/>
+		<rom name="uni-bios_1_1.rom" merge="uni-bios_1_1.rom" bios="unibios11" size="131072" crc="5dda0d84" sha1="4153d533c02926a2577e49c32657214781ff29b7" region="user1" offset="0"/>
+		<rom name="uni-bios_1_0.rom" merge="uni-bios_1_0.rom" bios="unibios10" size="131072" crc="0ce453a0" sha1="3b4c0cd26c176fc6b26c3a2f95143dd478f6abf9" region="user1" offset="0"/>
+		<rom name="neodebug.rom" merge="neodebug.rom" bios="debug" size="131072" crc="698ebb7d" sha1="081c49aa8cc7dad5939833dc1b18338321ea0a07" region="user1" offset="0"/>
+		<rom name="neo-epo.bin" merge="neo-epo.bin" bios="asia-aes" size="131072" crc="d27a71f1" sha1="1b3b22092f30c4d1b2c15f04d1670eb1e9fbea07" region="user1" offset="0"/>
+		<rom name="mame.sm1" merge="mame.sm1" size="131072" crc="97cf998b" sha1="977387a7c76ef9b21d0b01fa69830e949a9a9626" region="cpu2" offset="0"/>
+		<rom name="044-m1.bin" size="131072" crc="981345f8" sha1="5eb6a5a3f633d74a48555808e2562a0ba16d8675" region="cpu2" offset="0"/>
+		<rom name="mamelo.lo" merge="mamelo.lo" size="65536" crc="e09e253c" sha1="2b1c719531dac9bb503f22644e6e4236b91e7cfc" region="gfx4" offset="0"/>
+		<rom name="044-v2.bin" size="2097152" crc="3ec632ea" sha1="e3f413f580b57f70d2dae16dbdacb797884d3fce" region="sound1" soundonly="yes" offset="0"/>
+		<rom name="044-v4.bin" size="2097152" crc="4b0f8e23" sha1="105da0cc5ba19869c7147fba8b177500758c232b" region="sound1" soundonly="yes" offset="200000"/>
+		<rom name="044-c1.bin" size="2097152" crc="ddab98a7" sha1="f20eb81ec431268798c142c482146c1545af1c24" region="gfx3" offset="0"/>
+		<rom name="044-c2.bin" size="2097152" crc="d8ccd575" sha1="f697263fe92164e274bf34c55327b3d4a158b332" region="gfx3" offset="1"/>
+		<rom name="044-c3.bin" size="2097152" crc="403e898a" sha1="dd5888f8b24a33b2c1f483316fe80c17849ccfc4" region="gfx3" offset="200000"/>
+		<rom name="044-c4.bin" size="2097152" crc="6235fbaa" sha1="9090e337d7beed25ba81ae0708d0aeb57e6cf405" region="gfx3" offset="200001"/>
+		<chip type="cpu" name="68000" clock="12000000"/>
+		<chip type="cpu" soundonly="yes" name="Z80" clock="4000000"/>
+		<chip type="audio" name="YM2610" clock="8000000"/>
+		<video screen="raster" orientation="horizontal" width="304" height="224" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="4" coins="2"/>
+		<dipswitch name="Test Switch">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Coin Chutes?">
+			<dipvalue name="1?"/>
+			<dipvalue name="2?" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Autofire (in some games)">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="COMM Setting">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="1"/>
+			<dipvalue name="2"/>
+			<dipvalue name="3"/>
+			<dipvalue name="4"/>
+		</dipswitch>
+		<dipswitch name="Free Play">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Freeze">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" palettesize="4096"/>
+	</game>
+</mame>
