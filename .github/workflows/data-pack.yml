@@ -41,7 +41,10 @@ jobs:
           cache-read-only: true
       - name: Fetch libretro-database
         id: fetch
-        run: echo "commit=$(scripts/data-pack.sh fetch "$RUNNER_TEMP/libretro")" >>"$GITHUB_OUTPUT"
+        # The assignment fails the step when the fetch does; inside echo's arguments the failure would pass unseen.
+        run: |
+          commit="$(scripts/data-pack.sh fetch "$RUNNER_TEMP/libretro")"
+          echo "commit=$commit" >>"$GITHUB_OUTPUT"
       - name: Build the pack
         env:
           COMMIT: ${{ steps.fetch.outputs.commit }}
