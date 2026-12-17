@@ -1,11 +1,11 @@
 ---
 # romnibus-f9nd
 title: DAT store
-status: todo
+status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-17T08:12:24Z
-updated_at: 2026-12-17T08:12:33Z
+updated_at: 2026-12-17T09:39:20Z
 parent: romnibus-4t3i
 blocked_by:
     - romnibus-k3d0

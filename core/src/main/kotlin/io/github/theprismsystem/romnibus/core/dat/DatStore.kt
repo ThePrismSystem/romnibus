@@ -64,23 +64,50 @@ class DatStore(
             id != null
         }
 
-    /** Hits by SHA-1 when given; if none, by MD5; if none, by CRC32 and size together. In DAT order. */
-    fun findRoms(query: RomQuery): List<RomHit> =
-        listOf(
-            { query.sha1?.let { queries.romsBySha1(it, ::RomHit).executeAsList() } },
-            { query.md5?.let { queries.romsByMd5(it, ::RomHit).executeAsList() } },
-            {
-                val crc = query.crc32
-                val size = query.size
-                if (crc != null && size != null) queries.romsByCrc(crc, size, ::RomHit).executeAsList() else null
-            },
-        ).firstNotNullOfOrNull { lookup -> lookup()?.takeIf { it.isNotEmpty() } }.orEmpty()
+    /**
+     * Hits DAT by DAT, in DAT order. Each DAT gives the hits of the best hash that matched in it: SHA-1, else MD5, else
+     * CRC32 with size (a CRC without a size never matches). A DAT that lists only CRCs, as FBNeo's does, still hits
+     * when another DAT matches the same file by SHA-1.
+     */
+    fun findRoms(query: RomQuery): List<RomHit> {
+        val crc = query.crc32
+        val size = query.size
+        val tiers =
+            listOf(
+                query.sha1?.let { queries.romsBySha1(it, ::DatHit).executeAsList() }.orEmpty(),
+                query.md5?.let { queries.romsByMd5(it, ::DatHit).executeAsList() }.orEmpty(),
+                if (crc != null &&
+                    size != null
+                ) {
+                    queries.romsByCrc(crc, size, ::DatHit).executeAsList()
+                } else {
+                    emptyList()
+                },
+            )
+        val bestTier = mutableMapOf<Long, Int>()
+        tiers.forEachIndexed { tier, hits -> hits.forEach { bestTier.putIfAbsent(it.datId, tier) } }
+        // Stable, so each DAT keeps its game and ROM order.
+        return tiers
+            .flatMapIndexed { tier, hits -> hits.filter { bestTier[it.datId] == tier } }
+            .sortedBy { it.datId }
+            .map { it.hit }
+    }
 
     /** The first game in [datName] with [titleKey]. An empty key, from a name made only of tags, finds none. */
     fun gameByTitle(
         datName: String,
         titleKey: String,
     ): String? = if (titleKey.isEmpty()) null else queries.gameByTitle(datName, titleKey).executeAsOneOrNull()
+
+    private class DatHit(
+        val datId: Long,
+        datName: String,
+        gameId: Long,
+        gameName: String,
+        romName: String,
+    ) {
+        val hit = RomHit(datName, gameId, gameName, romName)
+    }
 
     private fun delete(datId: Long) {
         queries.deleteRomsOf(datId)

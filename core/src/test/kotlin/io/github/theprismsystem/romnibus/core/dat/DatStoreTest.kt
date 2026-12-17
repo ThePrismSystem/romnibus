@@ -76,6 +76,28 @@ class DatStoreTest {
     }
 
     @Test
+    fun eachDatKeepsItsOwnBestHashMatch() {
+        // An FBNeo-style DAT lists only the CRC; another DAT lists the same ROM with its SHA-1.
+        importText("""clrmamepro ( name "Own" ) game ( name "Own Game" rom ( name "a.bin" size 16 crc 0000abcd ) )""")
+        importText(
+            """clrmamepro ( name "Other" ) game ( name "Other Game" """ +
+                """rom ( name "a.bin" size 16 crc 0000abcd sha1 $SHA1 ) )""",
+        )
+        val hits = store.findRoms(RomQuery(sha1 = SHA1, crc32 = "0000abcd", size = 16))
+        assertEquals(listOf("Own" to "Own Game", "Other" to "Other Game"), hits.map { it.datName to it.gameName })
+    }
+
+    @Test
+    fun withinADatTheBestHashWins() {
+        importText(
+            """clrmamepro ( name "D" ) game ( name "By SHA-1" rom ( name "a" size 16 crc 0000abcd sha1 $SHA1 ) )""" +
+                """ game ( name "By CRC" rom ( name "b" size 16 crc 0000abcd ) )""",
+        )
+        val hits = store.findRoms(RomQuery(sha1 = SHA1, crc32 = "0000abcd", size = 16))
+        assertEquals(listOf("By SHA-1"), hits.map { it.gameName })
+    }
+
+    @Test
     fun reimportReplacesThePreviousVersion() {
         importText(clrMamePro("1", "Old Game" to "00000001"))
         clock.advance(java.time.Duration.ofDays(1))
@@ -150,5 +172,6 @@ class DatStoreTest {
 
     private companion object {
         const val SNES = "Nintendo - Super Nintendo Entertainment System"
+        const val SHA1 = "0123456789abcdef0123456789abcdef01234567"
     }
 }

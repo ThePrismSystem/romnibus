@@ -81,17 +81,20 @@ SELECT dat.name, dat.version, dat.source, dat.imported_at,
 FROM dat ORDER BY dat.id;
 
 romsBySha1:
-SELECT dat.name AS dat_name, dat_game.id AS game_id, dat_game.name AS game_name, dat_rom.name AS rom_name
+SELECT dat.id AS dat_id, dat.name AS dat_name, dat_game.id AS game_id, dat_game.name AS game_name,
+  dat_rom.name AS rom_name
 FROM dat_rom JOIN dat_game ON dat_game.id = dat_rom.game_id JOIN dat ON dat.id = dat_game.dat_id
 WHERE dat_rom.sha1 = ? ORDER BY dat.id, dat_game.id, dat_rom.id;
 
 romsByMd5:
-SELECT dat.name AS dat_name, dat_game.id AS game_id, dat_game.name AS game_name, dat_rom.name AS rom_name
+SELECT dat.id AS dat_id, dat.name AS dat_name, dat_game.id AS game_id, dat_game.name AS game_name,
+  dat_rom.name AS rom_name
 FROM dat_rom JOIN dat_game ON dat_game.id = dat_rom.game_id JOIN dat ON dat.id = dat_game.dat_id
 WHERE dat_rom.md5 = ? ORDER BY dat.id, dat_game.id, dat_rom.id;
 
 romsByCrc:
-SELECT dat.name AS dat_name, dat_game.id AS game_id, dat_game.name AS game_name, dat_rom.name AS rom_name
+SELECT dat.id AS dat_id, dat.name AS dat_name, dat_game.id AS game_id, dat_game.name AS game_name,
+  dat_rom.name AS rom_name
 FROM dat_rom JOIN dat_game ON dat_game.id = dat_rom.game_id JOIN dat ON dat.id = dat_game.dat_id
 WHERE dat_rom.crc32 = ? AND dat_rom.size = ? ORDER BY dat.id, dat_game.id, dat_rom.id;
 
