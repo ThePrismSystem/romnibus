@@ -1,0 +1,18 @@
+# Settings for the link check in .github/workflows/links.yml.
+
+# Wikimedia refuses generic user agents, so the checker names itself and the project.
+user_agent = "Mozilla/5.0 (compatible; lychee; +https://github.com/ThePrismSystem/romnibus)"
+
+# A 429 means the server is up and rate limiting a run that checks hundreds of links at once.
+accept = ["200..=299", "429"]
+
+# Some hosts are slow to answer a CI runner, so retry before failing.
+max_retries = 3
+timeout = 30
+
+# These sites answer every automated client with a 403 challenge page, whatever the URL.
+exclude = [
+  "^https://(www\\.)?androidauthority\\.com/",
+  "^https://consolemods\\.org/",
+  "^https://stackoverflow\\.com/",
+]
