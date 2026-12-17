@@ -35,7 +35,7 @@ class JobEngine(
                     journal.resetStep(job.id, step.index)
                 }
             }
-            if (job.state == JobState.RUNNING) journal.setJobState(job.id, JobState.QUEUED)
+            journal.moveJob(job.id, setOf(JobState.RUNNING), JobState.QUEUED)
         }
         return journal.jobs(JobState.QUEUED, JobState.PAUSED)
     }
@@ -50,27 +50,25 @@ class JobEngine(
 
     /** A queued job waits; a running one stops after its current step. */
     fun pause(id: JobId) {
-        val state = journal.job(id)?.state
-        if (state == JobState.QUEUED || state == JobState.RUNNING) journal.setJobState(id, JobState.PAUSED)
+        journal.moveJob(id, setOf(JobState.QUEUED, JobState.RUNNING), JobState.PAUSED)
     }
 
     fun resume(id: JobId) {
-        if (journal.job(id)?.state == JobState.PAUSED) journal.setJobState(id, JobState.QUEUED)
+        journal.moveJob(id, setOf(JobState.PAUSED), JobState.QUEUED)
     }
 
     private suspend fun run(id: JobId) {
-        journal.setJobState(id, JobState.RUNNING)
-        for (step in journal.steps(id).filter { it.state != StepState.DONE }) {
-            if (journal.job(id)?.state == JobState.PAUSED) return
-            if (!runStep(id, step.index, StepSpecs.decode(step.spec))) {
-                journal.setJobState(id, JobState.FAILED)
-                return
+        // A pause recorded since the job was picked wins.
+        if (!journal.moveJob(id, setOf(JobState.QUEUED), JobState.RUNNING)) return
+        // Stops at the first step that fails, or once the job is no longer running (paused).
+        val finished =
+            journal.steps(id).filter { it.state != StepState.DONE }.all { step ->
+                journal.job(id)?.state == JobState.RUNNING && runStep(id, step.index, StepSpecs.decode(step.spec))
             }
-        }
-        journal.setJobState(id, JobState.DONE)
+        if (finished) journal.moveJob(id, setOf(JobState.RUNNING), JobState.DONE)
     }
 
-    /** Returns false when the step failed; its error is in the journal. */
+    /** Returns false when the step failed; the step and its job are recorded as failed. */
     private suspend fun runStep(
         id: JobId,
         index: Int,
@@ -84,7 +82,7 @@ class JobEngine(
                 executor.run(context, spec)
             } catch (e: IOException) {
                 cleanUpAfterFailure(context, spec)
-                journal.failStep(id, index, e.message ?: e.javaClass.simpleName)
+                journal.failJob(id, index, e.message ?: e.javaClass.simpleName)
                 return false
             }
         }

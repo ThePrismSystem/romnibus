@@ -27,7 +27,8 @@ class JobEngineTest {
 
     private val clock = TestClock()
     private val volumes by lazy { Volumes(tmp.root.resolve("volumes").toPath()) }
-    private val journal by lazy { Journal(openDatabase(fileDriver(tmp.newFile("romnibus.db"))), clock) }
+    private val driver by lazy { fileDriver(tmp.newFile("romnibus.db")) }
+    private val journal by lazy { Journal(openDatabase(driver), clock) }
 
     private fun engine(storage: Storage = volumes.storage) = JobEngine(journal, FileSteps(storage, bufferSize = 4096))
 
@@ -144,11 +145,31 @@ class JobEngineTest {
         }
 
     @Test
+    fun aPauseMadeAsTheJobStartsIsKept() =
+        runTest {
+            val move = moveAcrossVolumes()
+            val id = engine().enqueue("move", BatchId.random(), move.steps)
+            // The user's pause lands just before the engine's first write, which marks the job running.
+            val pause = Fault(1) { journal.moveJob(id, setOf(JobState.QUEUED), JobState.PAUSED) }
+            val racing =
+                JobEngine(
+                    Journal(openDatabase(FaultySqlDriver(driver, pause)), clock),
+                    FileSteps(volumes.storage, 4096),
+                )
+
+            racing.runQueued()
+
+            assertEquals(JobState.PAUSED, journal.job(id)?.state)
+            assertEquals(listOf(StepState.PLANNED, StepState.PLANNED), stepStates(id))
+            assertEquals(emptyList(), volumes.names(move.to))
+        }
+
+    @Test
     fun reconcileFinishesAStepWhoseOutputIsInPlace() {
         val move = moveAcrossVolumes()
         val engine = engine()
         val id = engine.enqueue("move", BatchId.random(), move.steps)
-        journal.setJobState(id, JobState.RUNNING)
+        journal.moveJob(id, setOf(JobState.QUEUED), JobState.RUNNING)
         journal.startStep(id, 0)
         volumes.write(move.to, "a.bin", move.content)
 
@@ -164,7 +185,7 @@ class JobEngineTest {
             val move = moveAcrossVolumes()
             val engine = engine()
             val id = engine.enqueue("move", BatchId.random(), move.steps)
-            journal.setJobState(id, JobState.RUNNING)
+            journal.moveJob(id, setOf(JobState.QUEUED), JobState.RUNNING)
             journal.startStep(id, 0)
             volumes.write(move.to, tempName(StepContext(id, 0)), bytes(100, seed = 8))
 
@@ -186,7 +207,7 @@ class JobEngineTest {
         clock.advance(Duration.ofSeconds(1))
         val third = engine.enqueue("move", BatchId.random(), moveAcrossVolumes().steps)
         engine.pause(second)
-        journal.setJobState(third, JobState.RUNNING)
+        journal.moveJob(third, setOf(JobState.QUEUED), JobState.RUNNING)
 
         assertEquals(listOf(first, second, third), engine.reconcile().map { it.id })
     }
