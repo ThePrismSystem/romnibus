@@ -105,6 +105,18 @@ class DiscIdentifierTest {
     }
 
     @Test
+    fun aSharedTrackAloneDecidesNothing() {
+        val europe =
+            game(
+                "Game (Europe)",
+                rom("Game (Europe) (Track 1).bin", otherTrack1),
+                rom("Game (Europe) (Track 2).bin", tracks[1]),
+            )
+        importRedump(europe, usa())
+        assertNull(discs.identify(listOf(track("Track 1.bin", bytes(9)), track("Track 2.bin", tracks[1])), PSX))
+    }
+
+    @Test
     fun aTwinTrackIsNotCountedTwice() {
         // Track 3 is a byte-for-byte copy of Track 2, as silent or repeated data tracks can be.
         importRedump(
