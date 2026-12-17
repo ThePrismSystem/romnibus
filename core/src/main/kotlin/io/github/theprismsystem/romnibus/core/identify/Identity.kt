@@ -23,4 +23,5 @@ data class Identity(
     val exactContent: Boolean = false,
     val altKind: AltKind? = null,
     val misfile: Misfile? = null,
+    val arcade: ArcadeMatch? = null,
 )

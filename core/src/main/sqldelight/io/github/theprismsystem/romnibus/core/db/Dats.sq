@@ -101,3 +101,24 @@ WHERE dat_rom.crc32 = ? AND dat_rom.size = ? ORDER BY dat.id, dat_game.id, dat_r
 gameByTitle:
 SELECT dat_game.name FROM dat_game JOIN dat ON dat.id = dat_game.dat_id
 WHERE dat.name = ? AND dat_game.title_key = ? ORDER BY dat_game.id LIMIT 1;
+
+-- COLLATE NOCASE on the comparison, so dat_game_by_name serves it.
+gameByName:
+SELECT dat_game.id, dat_game.name, dat_game.description, dat_game.cloneof, dat_game.romof, dat_game.is_bios,
+  dat_game.year, dat_game.manufacturer
+FROM dat_game
+WHERE dat_game.dat_id = (SELECT id FROM dat WHERE dat.name = :datName) AND dat_game.name = :name COLLATE NOCASE
+ORDER BY dat_game.id LIMIT 1;
+
+gameById:
+SELECT id, name, description, cloneof, romof, is_bios, year, manufacturer FROM dat_game WHERE id = ?;
+
+-- Only ROMs a game lists as its own: a merged ROM comes from a parent or BIOS.
+gamesWithRom:
+SELECT DISTINCT dat_rom.game_id FROM dat_rom JOIN dat_game ON dat_game.id = dat_rom.game_id
+WHERE dat_game.dat_id = (SELECT id FROM dat WHERE dat.name = :datName) AND dat_rom.crc32 = :crc32 AND dat_rom.size = :size
+  AND dat_rom.merge IS NULL
+ORDER BY dat_rom.game_id;
+
+romsOf:
+SELECT name, size, crc32, md5, sha1, merge FROM dat_rom WHERE game_id = ? ORDER BY id;
