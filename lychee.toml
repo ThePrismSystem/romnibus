@@ -15,6 +15,9 @@ exclude = [
   # heldgames.com sometimes takes over 30 seconds to answer a runner, so it timed out after all
   # four tries twice on 2026-12-17 while answering in under a second from elsewhere.
   "^https://heldgames\\.com/",
+  # racketboy.com stopped answering on 2026-12-17: www redirects to the bare host, which times out
+  # from runners and from elsewhere alike.
+  "^https://(www\\.)?racketboy\\.com/",
   "^https://(www\\.)?androidauthority\\.com/",
   "^https://consolemods\\.org/",
   "^https://stackoverflow\\.com/",

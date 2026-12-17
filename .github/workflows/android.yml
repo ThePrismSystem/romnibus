@@ -129,6 +129,16 @@ jobs:
             adb shell wm density 320
             adb emu multidisplay add 1 1240 1080 320 1739
             scripts/check-android.sh instrumented
+      # The Gradle log doesn't name failing device tests, so keep the reports when the job fails.
+      - name: Keep the test reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: instrumented-test-reports
+          path: |
+            app/build/reports/androidTests/connected
+            app/build/outputs/androidTest-results/connected
+          retention-days: 14
       - name: Log plugin resolution
         if: failure()
         run: ./gradlew help --info --refresh-dependencies --console=plain 2>&1 | grep -E 'gradle\.plugin|Resource missing|HTTP|Could not|not found' || true
