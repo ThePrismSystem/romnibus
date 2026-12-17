@@ -3,6 +3,7 @@ package io.github.theprismsystem.romnibus.core.dat
 import io.github.theprismsystem.romnibus.core.db.RomnibusDatabase
 import io.github.theprismsystem.romnibus.core.names.normalizeTitle
 import io.github.theprismsystem.romnibus.core.names.parseName
+import io.github.theprismsystem.romnibus.core.platform.Platforms
 import java.io.InputStream
 import java.time.Clock
 
@@ -19,7 +20,7 @@ sealed interface ImportResult {
         val info: DatInfo,
     ) : ImportResult
 
-    /** A data pack DAT left out because the user imported a DAT of the same name. */
+    /** A data pack DAT left out because the user imported a DAT for the same platforms, under this or another name. */
     data class KeptImported(
         val name: String,
     ) : ImportResult
@@ -102,7 +103,10 @@ internal class DatWriter(
             name = nameOverride ?: header.name
             require(name.isNotEmpty()) { "A DAT without a name can't be stored" }
             if (source == DatSource.DATA_PACK &&
-                queries.activeDat(name).executeAsOneOrNull()?.source == DatSource.IMPORTED
+                Platforms
+                    .datNames(
+                        name,
+                    ).any { queries.activeDat(it).executeAsOneOrNull()?.source == DatSource.IMPORTED }
             ) {
                 queries.retireStaging(name, DatSource.DATA_PACK)
                 throw KeptImportedSignal(name)
@@ -134,8 +138,14 @@ internal class DatWriter(
             db.transaction {
                 queries.retireActive(name)
                 queries.activate(datId)
-                // A pack import of this name staged before the user's DAT arrived would never finish now.
-                if (source == DatSource.IMPORTED) queries.retireStaging(name, DatSource.DATA_PACK)
+                // The user's DAT replaces the pack's for its platforms, whichever of their names either is under, and
+                // a pack import staged before it arrived would never finish now.
+                if (source == DatSource.IMPORTED) {
+                    for (other in Platforms.datNames(name)) {
+                        if (other != name) queries.retireActiveFrom(other, DatSource.DATA_PACK)
+                        queries.retireStaging(other, DatSource.DATA_PACK)
+                    }
+                }
             }
             sweep()
             return checkNotNull(queries.activeDat(name).executeAsOneOrNull()).let {

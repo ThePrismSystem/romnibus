@@ -1,5 +1,6 @@
 package io.github.theprismsystem.romnibus.tools
 
+import io.github.theprismsystem.romnibus.core.platform.Platforms
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
 import java.io.ByteArrayOutputStream
@@ -18,23 +19,45 @@ class BuildDataPackTest {
 
     private fun run(vararg args: String) = runBuild(arrayOf(*args), PrintStream(stdout), PrintStream(stderr))
 
+    private fun build(libretro: File) =
+        run(
+            "--libretro",
+            libretro.path,
+            "--commit",
+            "abc",
+            "--version",
+            "2026.12.21",
+            "--out",
+            File(tmp.root, "out").path,
+        )
+
     @Test
-    fun mainWritesThePack() {
+    fun aPackMissingADatFails() {
         val libretro = tmp.newFolder("libretro")
         File(libretro, "metadat/no-intro").mkdirs()
-        File(libretro, "metadat/no-intro/snes.dat")
-            .writeText(
-                """clrmamepro ( name "Nintendo - Super Nintendo Entertainment System" ) """ +
-                    """game ( name "G" rom ( name "g.sfc" size 1 crc 00000001 ) )""",
-            )
-        val out = File(tmp.root, "out")
-        val status = run("--libretro", libretro.path, "--commit", "abc", "--version", "2026.12.21", "--out", out.path)
-        assertEquals(0, status)
-        assertTrue(File(out, "manifest.json").isFile)
-        assertTrue(File(out, "nintendo-super-nintendo-entertainment-system.dat.xz").isFile)
+        File(
+            libretro,
+            "metadat/no-intro/snes.dat",
+        ).writeText(clrMamePro("Nintendo - Super Nintendo Entertainment System"))
+        assertEquals(1, build(libretro))
+        assertTrue(File(tmp.root, "out/nintendo-super-nintendo-entertainment-system.dat.xz").isFile)
         val printed = stdout.toString().lines()
         assertEquals("Missing:", printed.first())
         assertTrue("Sony - PlayStation" in printed)
+    }
+
+    @Test
+    fun aCompletePackSucceeds() {
+        val libretro = tmp.newFolder("libretro")
+        File(libretro, "metadat/no-intro").mkdirs()
+        Platforms.all.values.mapNotNull { it.dat }.distinct().forEachIndexed { i, name ->
+            File(libretro, "metadat/no-intro/$i.dat").writeText(clrMamePro(name))
+        }
+        for (path in ARCADE_PATHS) {
+            File(libretro, path).apply { parentFile.mkdirs() }.writeText(ARCADE_XML)
+        }
+        assertEquals(0, build(libretro), stdout.toString())
+        assertEquals("Missing:", stdout.toString().trim())
     }
 
     @Test
@@ -43,5 +66,21 @@ class BuildDataPackTest {
         assertTrue(stderr.toString().startsWith("Usage:"), stderr.toString())
         assertEquals(2, run("--nonsense", "x", "--libretro", "a", "--commit", "b", "--version", "c", "--out", "d"))
         assertEquals(2, run("--libretro"))
+    }
+
+    private fun clrMamePro(name: String) =
+        """clrmamepro ( name "$name" ) game ( name "G" rom ( name "g.bin" size 1 crc 00000001 ) )"""
+
+    private companion object {
+        val ARCADE_PATHS =
+            listOf(
+                "metadat/fbneo-split/FinalBurn Neo (ClrMame Pro XML, Arcade only).dat",
+                "metadat/mame/MAME 2003-Plus XML.xml",
+                "metadat/mame/MAME 2010 XML.xml",
+                "metadat/mame/MAME 2016 XML (Arcade Only).xml",
+            )
+        const val ARCADE_XML =
+            """<?xml version="1.0"?><mame><game name="m"><description>M</description>""" +
+                """<rom name="a" size="1" crc="00000001"/></game></mame>"""
     }
 }

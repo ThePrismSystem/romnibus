@@ -152,6 +152,19 @@ class PackStepsTest {
         }
 
     @Test
+    fun anOfficialDatUnderAnotherNameSettlesThePackImport() =
+        runTest {
+            val pce = PackedDat(datText(LIBRETRO_PCE, 2), LIBRETRO_PCE, 2)
+            dats.importText(datText(OFFICIAL_PCE, 1, crcBase = 0x100), DatSource.IMPORTED)
+            val step = ImportDatStep(dir, FILE, pce.file.contentSha256, LIBRETRO_PCE, DatSource.DATA_PACK)
+            assertTrue(steps.isDone(step))
+            volumes.write(dir, FILE, pce.asset)
+            steps.run(context, step)
+            assertEquals(emptyList(), volumes.names(dir))
+            assertEquals(listOf(OFFICIAL_PCE), dats.dats().map { it.name })
+        }
+
+    @Test
     fun anImportWithoutItsDownloadFails() =
         runTest {
             assertFailsWith<IOException> { steps.run(context, import) }
@@ -177,6 +190,8 @@ class PackStepsTest {
 
     private companion object {
         const val NAME = "Nintendo - Game Boy"
+        const val LIBRETRO_PCE = "NEC - PC Engine - TurboGrafx 16"
+        const val OFFICIAL_PCE = "NEC - PC Engine - TurboGrafx-16"
         const val FILE = "abc.dat.xz"
         const val URL = "https://example.invalid/gb.dat.xz"
         const val SHORT_URL = "https://example.invalid/short.dat.xz"
