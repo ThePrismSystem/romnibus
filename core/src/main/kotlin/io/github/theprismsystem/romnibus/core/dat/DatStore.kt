@@ -24,6 +24,18 @@ data class RomQuery(
     val size: Long? = null,
 )
 
+/** A DAT game's own fields, as arcade matching reads them. */
+data class DatGameRow(
+    val id: Long,
+    val name: String,
+    val description: String?,
+    val cloneof: String?,
+    val romof: String?,
+    val isBios: Boolean,
+    val year: String?,
+    val manufacturer: String?,
+)
+
 data class RomHit(
     val datName: String,
     val gameId: Long,
@@ -98,6 +110,23 @@ class DatStore(
         datName: String,
         titleKey: String,
     ): String? = if (titleKey.isEmpty()) null else queries.gameByTitle(datName, titleKey).executeAsOneOrNull()
+
+    /** The first game in [datName] named [name], ignoring ASCII case. */
+    fun gameByName(
+        datName: String,
+        name: String,
+    ): DatGameRow? = queries.gameByName(datName, name, ::DatGameRow).executeAsOneOrNull()
+
+    fun game(gameId: Long): DatGameRow = queries.gameById(gameId, ::DatGameRow).executeAsOne()
+
+    /** Games in [datName] with a ROM of this CRC32 and size, in DAT order. */
+    fun gamesWithRom(
+        datName: String,
+        crc32: String,
+        size: Long,
+    ): List<Long> = queries.gamesWithRom(datName, crc32, size).executeAsList()
+
+    fun roms(gameId: Long): List<DatRom> = queries.romsOf(gameId, ::DatRom).executeAsList()
 
     private class DatHit(
         val datId: Long,

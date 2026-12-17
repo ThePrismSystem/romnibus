@@ -1,11 +1,11 @@
 ---
 # romnibus-4nsn
 title: Arcade identity
-status: todo
+status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-17T08:12:24Z
-updated_at: 2026-12-17T08:12:33Z
+updated_at: 2026-12-17T10:56:03Z
 parent: romnibus-o0xj
 blocked_by:
     - romnibus-i98c
