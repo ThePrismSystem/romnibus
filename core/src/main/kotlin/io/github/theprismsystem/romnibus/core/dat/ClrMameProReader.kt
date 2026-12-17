@@ -94,7 +94,7 @@ internal class ClrMameProReader(
 
     private fun scan(): Token {
         var c = input.read()
-        while (c >= 0 && (Character.isWhitespace(c) || c == BOM)) c = input.read()
+        while (c >= 0 && Character.isWhitespace(c)) c = input.read()
         return when (c) {
             -1 -> Token.End
             '('.code -> Token.Open
@@ -102,9 +102,7 @@ internal class ClrMameProReader(
             '"'.code -> Token.Word(quoted())
             else -> {
                 input.unread(c)
-                Token.Word(
-                    readUntil(keepStop = true) { it == '('.code || it == ')'.code || Character.isWhitespace(it) },
-                )
+                Token.Word(bare())
             }
         }
     }
@@ -121,22 +119,16 @@ internal class ClrMameProReader(
         return text.toString()
     }
 
-    private fun readUntil(
-        keepStop: Boolean = false,
-        stop: (Int) -> Boolean,
-    ): String {
+    /** An unquoted word, up to whitespace, a parenthesis or the end. */
+    private fun bare(): String {
         val text = StringBuilder()
         var c = input.read()
-        while (c >= 0 && !stop(c)) {
+        while (c >= 0 && c != '('.code && c != ')'.code && !Character.isWhitespace(c)) {
             text.append(c.toChar())
             c = input.read()
         }
-        if (c >= 0 && keepStop) input.unread(c)
+        if (c >= 0) input.unread(c)
         return text.toString()
-    }
-
-    private companion object {
-        const val BOM = 0xFEFF
     }
 }
 

@@ -264,4 +264,44 @@ class DatParserTest {
         assertEquals("X", dat.header?.name)
         assertEquals(1, dat.game("G").roms.size)
     }
+
+    @Test
+    fun emptyInputHasAnEmptyHeaderAndNoGames() {
+        for (text in listOf("", " \r\n\t")) {
+            val dat = parseText(text)
+            assertEquals(DatHeader("", null), dat.header)
+            assertTrue(dat.games.isEmpty())
+        }
+    }
+
+    @Test
+    fun oddClrMameProIsTolerated() {
+        val dat =
+            parseText(
+                """) emulator ( name "e" ) clrmamepro ( version "1" )""" +
+                    """ game ( name "G" rom ( name "g" size 1 crc 1 md5 "" ) ) trailing""",
+            )
+        assertEquals(DatHeader("", "1"), dat.header)
+        assertNull(
+            dat
+                .game("G")
+                .roms
+                .single()
+                .md5,
+        )
+    }
+
+    @Test
+    fun oddXmlIsTolerated() {
+        val dat =
+            parseText(
+                """<?xml version="1.0"?><datafile><header><name>X</name></header>""" +
+                    """<rom name="stray" size="1" crc="1"/><game><version>2</version>""" +
+                    """<description>D</description><rom size="2"/></game></datafile>""",
+            )
+        assertEquals(DatHeader("X", null), dat.header)
+        val game = dat.games.single()
+        assertEquals("", game.name)
+        assertEquals(DatRom("", 2, null, null, null), game.roms.single())
+    }
 }
