@@ -17,11 +17,32 @@ import io.github.theprismsystem.romnibus.core.platform.Platforms
 class Identifier(
     private val dats: DatStore,
 ) {
+    /**
+     * On an arcade platform, [arcade] matches the file's entries against the folder's arcade DAT first. A set it finds
+     * is the identity: a hash hit on one ROM, and any misfile that hit would raise, says less than the whole set.
+     */
     fun identify(
         file: HashedFile,
         platform: PlatformMap,
+        arcade: ArcadeMatcher? = null,
     ): Identity {
-        if (platform.kind == PlatformKind.SWITCH) return Identity(MatchKind.UNHASHED)
+        val set =
+            arcade
+                ?.takeIf {
+                    platform.kind == PlatformKind.ARCADE
+                }?.match(file.entries, file.name.substringBeforeLast('.'))
+        return when {
+            platform.kind == PlatformKind.SWITCH -> Identity(MatchKind.UNHASHED)
+            set != null -> Identity(MatchKind.ARCADE, datGame = set.set, arcade = set)
+            else -> byHash(file, platform)
+        }
+    }
+
+    /** A hash hit, else for non-arcade platforms a name match, with any misfile. */
+    private fun byHash(
+        file: HashedFile,
+        platform: PlatformMap,
+    ): Identity {
         val main = file.mainEntry
         val hit = main?.let { hashHit(it, platform) }
         val identity =
