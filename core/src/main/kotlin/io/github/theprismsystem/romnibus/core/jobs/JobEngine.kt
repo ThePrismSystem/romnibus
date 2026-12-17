@@ -52,6 +52,13 @@ class JobEngine(
         journal.moveJob(id, setOf(JobState.PAUSED), JobState.QUEUED)
     }
 
+    /** Puts a failed job back in the queue from the step that failed; a job in any other state is left alone. */
+    fun retry(id: JobId) {
+        if (journal.job(id)?.state != JobState.FAILED) return
+        journal.steps(id).filter { it.state == StepState.FAILED }.forEach { journal.resetStep(id, it.index) }
+        journal.moveJob(id, setOf(JobState.FAILED), JobState.QUEUED)
+    }
+
     private fun settle(
         context: StepContext,
         specText: String,
