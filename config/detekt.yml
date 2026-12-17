@@ -11,6 +11,9 @@ style:
   MagicNumber:
     # Design tokens are named once as properties in ui.theme; screens use the names.
     ignorePropertyDeclaration: true
+    # An enum constant names the values it is built from, such as HeaderRule.INES(16) or
+    # N64Order.V64's magic bytes, so they need no second name.
+    ignoreEnums: true
 
 complexity:
   LongParameterList:

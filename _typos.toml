@@ -14,3 +14,5 @@ metadat = "metadat"
 wdth = "wdth"
 # iNES is the NES ROM header format, and HeaderRule.INES is named after it.
 ines = "ines"
+# GoodTools tags fan translations with three-letter codes, such as [T+Fre] for French.
+fre = "fre"
