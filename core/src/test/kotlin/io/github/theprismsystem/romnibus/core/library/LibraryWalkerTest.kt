@@ -109,11 +109,23 @@ class LibraryWalkerTest {
     }
 
     @Test
-    fun aFolderNamedLikeAGameIsOneCandidate() {
-        file("ps3/Game (USA).ps3/PS3_GAME/x.bin")
-        val candidate = walk("ps3").candidates.single()
-        assertEquals("Game (USA).ps3", candidate.relPath)
-        assertTrue(candidate.isDirectory)
+    fun aFolderNamedLikeAGameIsACandidateAndIsWalked() {
+        file("psx/Final Fantasy VII.m3u/Final Fantasy VII.m3u")
+        file("psx/Final Fantasy VII.m3u/Disc 1.chd")
+        file("psx/Final Fantasy VII.m3u/Disc 2.chd")
+        file("ps3/Game (USA).ps3/PS3_GAME/x.sfo")
+        val psx = walk("psx").candidates
+        assertEquals(
+            listOf(
+                "Final Fantasy VII.m3u",
+                "Final Fantasy VII.m3u/Disc 1.chd",
+                "Final Fantasy VII.m3u/Disc 2.chd",
+                "Final Fantasy VII.m3u/Final Fantasy VII.m3u",
+            ),
+            psx.map { it.relPath },
+        )
+        assertEquals(listOf(true, false, false, false), psx.map { it.isDirectory })
+        assertEquals(listOf("Game (USA).ps3"), paths(walk("ps3")))
     }
 
     @Test
