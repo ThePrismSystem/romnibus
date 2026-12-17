@@ -27,6 +27,13 @@ class DiscSheetsTest {
         assertEquals(listOf("x.bin"), DiscSheets.cueFiles("\uFEFFFILE \"x.bin\" BINARY\n  TRACK 01 MODE1/2352"))
 
     @Test
+    fun anUnquotedNameWithSpacesIsWhole() =
+        assertEquals(
+            listOf("Game (USA) (Track 1).bin", "bare.bin"),
+            DiscSheets.cueFiles("FILE Game (USA) (Track 1).bin BINARY\nFILE bare.bin\n"),
+        )
+
+    @Test
     fun gdiFilesListsTracks() {
         val gdi = "3\n1 0 4 2352 track01.bin 0\n2 600 0 2352 \"track 02.raw\" 0\n3 45000 4 2352 track03.bin 0"
         assertEquals(listOf("track01.bin", "track 02.raw", "track03.bin"), DiscSheets.gdiFiles(gdi))

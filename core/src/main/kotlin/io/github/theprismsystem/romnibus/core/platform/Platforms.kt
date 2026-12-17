@@ -27,6 +27,16 @@ object Platforms {
         all.values.firstOrNull { it.folder.equals(name, ignoreCase = true) }
             ?: all.values.firstOrNull { it.romm.equals(name, ignoreCase = true) }
 
+    /**
+     * [datName] and every other name the platforms that own it give their DAT: libretro's and the official one. A
+     * DAT under any of them serves the same platforms.
+     */
+    fun datNames(datName: String): Set<String> =
+        all.values
+            .filter { it.ownsDat(datName) }
+            .flatMap { listOfNotNull(it.dat) + it.datAliases }
+            .toSet() + datName
+
     /** The folder a DAT's files belong in: the pool's home among the platforms using it, else the first by name. */
     fun forDat(datName: String): String? {
         val users = all.values.filter { it.ownsDat(datName) }

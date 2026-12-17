@@ -83,6 +83,9 @@ FROM dat WHERE name = ? AND state = 'ACTIVE';
 retireActive:
 UPDATE dat SET state = 'RETIRED' WHERE name = ? AND state = 'ACTIVE';
 
+retireActiveFrom:
+UPDATE dat SET state = 'RETIRED' WHERE name = ? AND state = 'ACTIVE' AND source = ?;
+
 activate:
 UPDATE dat SET state = 'ACTIVE' WHERE id = ?;
 

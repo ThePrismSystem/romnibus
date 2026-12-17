@@ -62,7 +62,7 @@ object DataPacks {
             file.kind == DAT &&
                 platforms.any { it.wants(file.name) } &&
                 active[file.name]?.sha256 != file.contentSha256 &&
-                namesOf(file.name).none { active[it]?.source == DatSource.IMPORTED }
+                Platforms.datNames(file.name).none { active[it]?.source == DatSource.IMPORTED }
         }
     }
 
@@ -81,11 +81,4 @@ object DataPacks {
     }
 
     private fun PlatformMap.wants(name: String) = ownsDat(name) || arcadeDats.any { it.datName == name }
-
-    /** [name] and every other name of the platforms that own it. */
-    private fun namesOf(name: String): Set<String> =
-        Platforms.all.values
-            .filter { it.ownsDat(name) }
-            .flatMap { listOfNotNull(it.dat) + it.datAliases }
-            .toSet() + name
 }

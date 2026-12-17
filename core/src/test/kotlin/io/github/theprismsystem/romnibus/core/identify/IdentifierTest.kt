@@ -279,6 +279,18 @@ class IdentifierTest {
     }
 
     @Test
+    fun anOfficialDatImportedAfterThePackTakesOver() {
+        val rom = """rom ( name "Bonk's Adventure (USA).pce" size 1024 crc 33333333 )"""
+        dats.importText(
+            """clrmamepro ( name "NEC - PC Engine - TurboGrafx 16" ) game ( name "Pack Name (USA)" $rom )""",
+            DatSource.DATA_PACK,
+        )
+        import("""clrmamepro ( name "NEC - PC Engine - TurboGrafx-16" ) game ( name "Bonk's Adventure (USA)" $rom )""")
+        val id = identify("pcengine", file("bonk.pce", entry("bonk.pce", 1024, "33333333")))
+        assertEquals("Bonk's Adventure (USA)", id.datGame)
+    }
+
+    @Test
     fun theNameFallbackReadsAnOfficialDat() {
         import(
             """clrmamepro ( name "Panasonic - 3DO Interactive Multiplayer" ) """ +
