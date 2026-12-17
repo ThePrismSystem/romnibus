@@ -149,7 +149,7 @@ The desktop design already blends IGDB, LaunchBox, ScreenScraper and RA signals,
 | OpenCritic, bring your own key | Top Critic Average, % recommended and tier for Switch/3DS-era and remastered titles | API needs a RapidAPI key ([OpenCritic API](https://rapidapi.com/opencritic-opencritic-default/api/opencritic-api)); free tier reportedly 200 requests/day ([glama.ai](https://glama.ai/mcp/servers/g0bav5z8gy)); OpenCritic ids: Switch 5,095, PS1 51 ([WDQS](https://query.wikidata.org/)) | Runtime fetch with user key; don't bundle until ToS read | Later · New |
 | Wikidata Switch snapshot | Use the 4,073 Switch review statements with counts (bot-imported OpenCritic data) as a keyless signal | [WDQS](https://query.wikidata.org/) | Freshness unknown | Later · New |
 | Deep links | "View on Metacritic / MobyGames / GameFAQs" from Wikidata ids | Metacritic ids dense for PS2 (1,641) ([WDQS](https://query.wikidata.org/)) |  | Later · New |
-| Curated arcade list | Import a hand-picked MAME/FBNeo list | [zr00da list](https://awesome.ecosyste.ms/projects/github.com%2Fzr00da%2Fcurated-mame-arcade-romset) (licence unchecked) |  | Later · New |
+| Curated arcade list | Import a hand-picked MAME/FBNeo list | [zr00da list](https://github.com/zr00da/curated-mame-arcade-romset) (licence unchecked) |  | Later · New |
 
 ### File operations
 

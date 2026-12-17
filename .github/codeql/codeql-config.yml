@@ -1,3 +1,9 @@
 name: codeql config
 queries:
   - uses: security-extended
+query-filters:
+  # Romnibus hashes files with SHA-1 to match them against No-Intro, Redump and MAME DATs,
+  # which publish SHA-1. There it identifies a file and protects nothing, so this query only
+  # ever flags that matching.
+  - exclude:
+      id: java/potentially-weak-cryptographic-algorithm
