@@ -67,6 +67,7 @@ dependencies {
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.core)
     androidTestImplementation(libs.kotlin.test.junit)
+    androidTestImplementation(testFixtures(project(":core")))
 }
 
 detekt {

@@ -11,6 +11,8 @@ import io.github.theprismsystem.romnibus.core.jobs.JobRunner
 import io.github.theprismsystem.romnibus.core.jobs.Journal
 import io.github.theprismsystem.romnibus.core.storage.PathStorage
 import io.github.theprismsystem.romnibus.core.storage.Storage
+import io.github.theprismsystem.romnibus.storage.RoutingStorage
+import io.github.theprismsystem.romnibus.storage.SafStorage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import java.time.Clock
@@ -26,8 +28,13 @@ class RomnibusApp : Application() {
 
     val jobRunner: JobRunner by lazy { JobRunner(engine, CoroutineScope(SupervisorJob())) }
 
+    // Paths for folders reached with all-files access, documents for folders granted through
+    // the system picker.
     private val storage: Storage by lazy {
         val storageManager = getSystemService(StorageManager::class.java)
-        PathStorage(volumeOf = { storageManager.getStorageVolume(it.toFile())?.uuid ?: "primary" })
+        RoutingStorage(
+            paths = PathStorage(volumeOf = { storageManager.getStorageVolume(it.toFile())?.uuid ?: "primary" }),
+            documents = SafStorage(contentResolver),
+        )
     }
 }
