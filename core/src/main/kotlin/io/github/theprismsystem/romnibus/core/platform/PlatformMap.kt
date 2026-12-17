@@ -30,22 +30,29 @@ enum class PlatformKind {
 /** The folder names a library uses: ES-DE's, the default, or RomM's. */
 enum class FolderLayout { ES_DE, ROMM }
 
+/**
+ * An arcade DAT a folder's emulators run, with the name it's stored under. The data pack stores libretro's lists under
+ * these names, since their own headers are missing or plain `MAME`. [MAME_CURRENT] is what a user's own
+ * `mame -listxml` imports as.
+ */
 @Serializable
-enum class ArcadeDatId {
+enum class ArcadeDatId(
+    val datName: String,
+) {
     @SerialName("fbneo_arcade")
-    FBNEO_ARCADE,
+    FBNEO_ARCADE("FinalBurn Neo - Arcade Games"),
 
     @SerialName("mame_current")
-    MAME_CURRENT,
+    MAME_CURRENT("MAME"),
 
     @SerialName("mame_2003_plus")
-    MAME_2003_PLUS,
+    MAME_2003_PLUS("MAME 2003-Plus"),
 
     @SerialName("mame_2010")
-    MAME_2010,
+    MAME_2010("MAME 2010"),
 
     @SerialName("mame_2016")
-    MAME_2016,
+    MAME_2016("MAME 2016"),
 }
 
 /** One ROM folder and what identifies its files: its DAT, header rules, pool, and ids at metadata providers. */
