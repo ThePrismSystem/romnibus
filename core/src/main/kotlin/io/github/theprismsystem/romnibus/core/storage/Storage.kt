@@ -28,6 +28,11 @@ class TargetExistsException(
     cause: Throwable? = null,
 ) : StorageException("$name already exists", cause)
 
+/** The name is empty, `.` or `..`, or holds a `/` or a NUL, so it isn't one entry in a directory. */
+class InvalidNameException(
+    name: String,
+) : StorageException("\"$name\" isn't a single file name")
+
 class NotFoundException(
     name: String,
 ) : StorageException("$name not found")
@@ -35,11 +40,21 @@ class NotFoundException(
 /** The backend can't move this in place: copy, verify and delete instead. */
 class CrossVolumeException(
     message: String,
-) : StorageException(message)
+    cause: Throwable? = null,
+) : StorageException(message, cause)
 
 class VerificationException(
     message: String,
 ) : StorageException(message)
+
+/** Returns [name] when it names one entry in a directory, and throws [InvalidNameException] otherwise. */
+fun checkName(name: String): String {
+    if (name in RESERVED_NAMES || name.any { it in SEPARATORS }) throw InvalidNameException(name)
+    return name
+}
+
+private val RESERVED_NAMES = setOf("", ".", "..")
+private val SEPARATORS = setOf('/', '\u0000')
 
 /**
  * Files and directories on one kind of storage. Changes name a file by its directory and
@@ -59,7 +74,7 @@ interface Storage {
 
     fun openRead(ref: Ref): InputStream
 
-    /** Opens an existing file for writing, truncating it. */
+    /** Opens an existing file for writing, truncating it. Closing it flushes the bytes to the device. */
     fun openWrite(ref: Ref): OutputStream
 
     /** Creates an empty file. Throws [TargetExistsException] when the name is taken. */

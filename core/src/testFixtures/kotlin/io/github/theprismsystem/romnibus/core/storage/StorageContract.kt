@@ -1,5 +1,6 @@
 package io.github.theprismsystem.romnibus.core.storage
 
+import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -193,6 +194,35 @@ abstract class StorageContract {
 
         assertTrue(storage.delete(dir, "disc"))
         assertEquals(emptyList(), names(dir))
+    }
+
+    @Test
+    fun deleteRefusesANonEmptyDirectory() {
+        val dir = newDir()
+        val disc = storage.createDirectory(dir, "disc")
+        val content = bytes(4)
+        write(disc, "track.bin", content)
+
+        assertFailsWith<IOException> { storage.delete(dir, "disc") }
+        assertContentEquals(content, read(assertNotNull(storage.child(disc, "track.bin"))))
+    }
+
+    @Test
+    fun namesThatAreNotASingleComponentAreRefused() {
+        val dir = newDir()
+        val content = bytes(3)
+        write(dir, "a.bin", content)
+
+        for (name in listOf("", ".", "..", "a/b", "/a.bin", "a\u0000.bin")) {
+            assertFailsWith<InvalidNameException>(name) { storage.create(dir, name) }
+            assertFailsWith<InvalidNameException>(name) { storage.createDirectory(dir, name) }
+            assertFailsWith<InvalidNameException>(name) { storage.child(dir, name) }
+            assertFailsWith<InvalidNameException>(name) { storage.delete(dir, name) }
+            assertFailsWith<InvalidNameException>(name) { storage.rename(dir, "a.bin", name) }
+            assertFailsWith<InvalidNameException>(name) { storage.move(dir, name, newDir()) }
+        }
+        assertEquals(listOf("a.bin"), names(dir))
+        assertContentEquals(content, read(assertNotNull(storage.child(dir, "a.bin"))))
     }
 
     @Test
