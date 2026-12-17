@@ -6,6 +6,7 @@ import io.github.theprismsystem.romnibus.core.storage.Ref
 import io.github.theprismsystem.romnibus.core.storage.Storage
 import java.io.InputStream
 import java.io.OutputStream
+import java.nio.channels.SeekableByteChannel
 
 /** Sends a document URI (`content://`) to [documents] and any file system path to [paths]. */
 class RoutingStorage(
@@ -24,6 +25,8 @@ class RoutingStorage(
     ): Ref? = backend(dir).child(dir, name)
 
     override fun openRead(ref: Ref): InputStream = backend(ref).openRead(ref)
+
+    override fun openChannel(ref: Ref): SeekableByteChannel = backend(ref).openChannel(ref)
 
     override fun openWrite(ref: Ref): OutputStream = backend(ref).openWrite(ref)
 

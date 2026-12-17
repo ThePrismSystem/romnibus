@@ -9,6 +9,7 @@ import io.github.theprismsystem.romnibus.core.storage.Storage
 import java.io.FilterOutputStream
 import java.io.InputStream
 import java.io.OutputStream
+import java.nio.channels.SeekableByteChannel
 
 /** Counts operations and runs [action] on the [at]-th one. */
 class Fault(
@@ -59,6 +60,8 @@ class FaultyStorage(
     ): Ref? = tick { delegate.child(dir, name) }
 
     override fun openRead(ref: Ref): InputStream = tick { delegate.openRead(ref) }
+
+    override fun openChannel(ref: Ref): SeekableByteChannel = tick { delegate.openChannel(ref) }
 
     override fun openWrite(ref: Ref): OutputStream = tick { TickingOutputStream(delegate.openWrite(ref), writes) }
 

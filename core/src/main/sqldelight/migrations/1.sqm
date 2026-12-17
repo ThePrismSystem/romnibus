@@ -1,0 +1,48 @@
+-- DATs and their games and ROMs, for identification. Version 1 held only the job journal.
+
+CREATE TABLE dat (
+  id INTEGER NOT NULL PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE,
+  version TEXT,
+  source TEXT NOT NULL,
+  imported_at INTEGER NOT NULL
+);
+
+CREATE TABLE dat_game (
+  id INTEGER NOT NULL PRIMARY KEY,
+  dat_id INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  title_key TEXT NOT NULL,
+  description TEXT,
+  cloneof TEXT,
+  romof TEXT,
+  is_bios INTEGER NOT NULL,
+  is_device INTEGER NOT NULL,
+  year TEXT,
+  manufacturer TEXT,
+  region TEXT
+);
+
+CREATE INDEX dat_game_by_name ON dat_game(dat_id, name COLLATE NOCASE);
+
+CREATE INDEX dat_game_by_title ON dat_game(dat_id, title_key);
+
+CREATE TABLE dat_rom (
+  id INTEGER NOT NULL PRIMARY KEY,
+  game_id INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  crc32 TEXT,
+  md5 TEXT,
+  sha1 TEXT,
+  merge TEXT
+);
+
+CREATE INDEX dat_rom_by_sha1 ON dat_rom(sha1);
+
+CREATE INDEX dat_rom_by_md5 ON dat_rom(md5);
+
+CREATE INDEX dat_rom_by_crc ON dat_rom(crc32, size);
+
+CREATE INDEX dat_rom_by_game ON dat_rom(game_id);
+

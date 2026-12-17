@@ -1,0 +1,22 @@
+clrmamepro (
+	name "Nintendo - Super Nintendo Entertainment System"
+	description "Nintendo - Super Nintendo Entertainment System"
+)
+
+game (
+	comment "ActRaiser (Europe)"
+	franchise "ActRaiser"
+	rom ( crc 09097B2B )
+)
+
+game (
+	comment "ActRaiser (France)"
+	franchise "ActRaiser"
+	rom ( crc A27E2664 )
+)
+
+game (
+	comment "ActRaiser (Germany)"
+	franchise "ActRaiser"
+	rom ( crc 29A78AF9 )
+)
