@@ -13,8 +13,10 @@ class Volumes(
 ) {
     val storage = PathStorage(volumeOf = { if (it.startsWith(root.resolve("b"))) "B" else "A" })
 
-    fun dir(volume: String = "a"): Ref =
-        Ref(Files.createDirectories(root.resolve(volume).resolve(UUID.randomUUID().toString())).toString())
+    fun dir(
+        volume: String = "a",
+        name: String = UUID.randomUUID().toString(),
+    ): Ref = Ref(Files.createDirectories(root.resolve(volume).resolve(name)).toString())
 
     fun write(
         dir: Ref,
