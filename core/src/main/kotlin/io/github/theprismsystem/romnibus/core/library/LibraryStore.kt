@@ -36,9 +36,13 @@ class LibraryRoots internal constructor(
 
     fun all(): List<LibraryRoot> = queries.roots(::root).executeAsList()
 
-    /** Removes the root with its files, their identities and its folder scans. */
+    /**
+     * Removes the root with its files, their identities and its folder scans. Tracks under other roots that belonged
+     * to one of its sheets become plain ROMs.
+     */
     fun remove(id: Long) =
         queries.transaction {
+            queries.unlinkTracksOfRoot(id)
             queries.deleteRootIdentities(id)
             queries.deleteRootFiles(id)
             queries.deleteRootScans(id)

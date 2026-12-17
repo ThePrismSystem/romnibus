@@ -82,6 +82,11 @@ SELECT id, ref, volume FROM library_root WHERE ref = ?;
 roots:
 SELECT id, ref, volume FROM library_root ORDER BY id;
 
+-- Tracks anywhere whose sheet is under a root about to be removed become plain ROMs again.
+unlinkTracksOfRoot:
+UPDATE library_file SET disc_id = NULL, kind = 'ROM'
+WHERE disc_id IN (SELECT id FROM library_file WHERE root_id = ?);
+
 deleteRootIdentities:
 DELETE FROM file_identity WHERE file_id IN (SELECT id FROM library_file WHERE root_id = ?);
 

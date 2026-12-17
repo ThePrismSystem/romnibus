@@ -168,6 +168,23 @@ class LibraryStoreTest {
     }
 
     @Test
+    fun removingARootKeepsOtherRootsAndUnlinksTracksOfItsSheets() {
+        val sd = store.roots.add(Ref("/sd/roms"), "sd")
+        val sheet = store.files.save(record("psx", "g.cue", rootId = sd.id, kind = FileKind.DISC_SHEET), 1)
+        val track = store.files.save(record("psx", "g1.bin", kind = FileKind.TRACK), 1)
+        store.files.setDisc(track, sheet)
+        store.identities.set(track, Identity(MatchKind.NAME))
+        store.scans.finishFolder(root.id, "psx", 1, complete = true, error = null)
+        store.roots.remove(sd.id)
+        val kept = assertNotNull(store.files.at(root.id, "psx", "g1.bin"))
+        assertNull(kept.discId)
+        assertEquals(FileKind.ROM, kept.kind)
+        assertEquals(Identity(MatchKind.NAME), store.identities.get(track))
+        assertEquals(listOf(root), store.roots.all())
+        assertNotNull(store.scans.folder(root.id, "psx"))
+    }
+
+    @Test
     fun scansAreNumberedAndIdentifiedInOrder() {
         val first = store.scans.start()
         val second = store.scans.start()
@@ -260,7 +277,9 @@ class LibraryStoreTest {
         assertEquals(sheet, store.files.at(root.id, "psx", "g1.bin")?.discId)
         store.files.seen(track, 2)
         store.scans.finishFolder(root.id, "psx", 2, complete = true, error = null)
-        assertNull(assertNotNull(store.files.at(root.id, "psx", "g1.bin")).discId)
+        val unlinked = assertNotNull(store.files.at(root.id, "psx", "g1.bin"))
+        assertNull(unlinked.discId)
+        assertEquals(FileKind.ROM, unlinked.kind)
     }
 
     private companion object {
