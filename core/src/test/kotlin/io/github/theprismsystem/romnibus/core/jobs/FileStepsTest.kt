@@ -254,6 +254,32 @@ class FileStepsTest {
             assertContentEquals(bytes(20), volumes.read(dir, "a.bin"))
         }
 
+    @Test
+    fun copyIsNotDoneWhenTheTargetHasAnotherSize() {
+        val content = bytes(100)
+        val step = copyOf(content)
+
+        volumes.write(step.targetDir, "a.bin", bytes(99))
+
+        assertFalse(steps.isDone(step))
+    }
+
+    /** Lists every file but finds none of them on stat, as when another app deletes one in between. */
+    private class GoneOnStat(
+        private val delegate: Storage,
+    ) : Storage by delegate {
+        override fun stat(ref: Ref) = null
+    }
+
+    @Test
+    fun aTargetThatVanishesBeforeItsStatIsNotDone() {
+        val content = bytes(100)
+        val step = copyOf(content)
+        volumes.write(step.targetDir, "a.bin", content)
+
+        assertFalse(FileSteps(GoneOnStat(volumes.storage), bufferSize = 4096).isDone(step))
+    }
+
     /** Lands every rename and move under another name, as a SAF provider may on a name it dislikes. */
     private class LandsElsewhere(
         private val delegate: Storage,
