@@ -1,5 +1,6 @@
 package io.github.theprismsystem.romnibus.core.jobs
 
+import io.github.theprismsystem.romnibus.core.dat.DatSource
 import io.github.theprismsystem.romnibus.core.storage.Ref
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -53,6 +54,33 @@ data class DeleteStep(
     val size: Long,
     val sha1: String,
     val copy: FileCheck? = null,
+) : StepSpec
+
+/**
+ * Downloads [url] into [dir] as [name], and only lets it take that name once it has [size] bytes and SHA-256 [sha256].
+ */
+@Serializable
+@SerialName("download")
+data class DownloadStep(
+    val url: String,
+    val size: Long,
+    val sha256: String,
+    val dir: Ref,
+    val name: String,
+) : StepSpec
+
+/**
+ * Imports the xz-compressed DAT [name] in [dir] as [datName], then deletes the file. [sha256] is the SHA-256 of the
+ * DAT itself, which the import is stored and resumed under.
+ */
+@Serializable
+@SerialName("import_dat")
+data class ImportDatStep(
+    val dir: Ref,
+    val name: String,
+    val sha256: String,
+    val datName: String,
+    val source: DatSource,
 ) : StepSpec
 
 /** A file that must exist with this size and SHA-1. */
