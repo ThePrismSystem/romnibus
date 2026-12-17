@@ -1,0 +1,42 @@
+# base
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Testing
+coverage/
+test-results/
+
+# Agent config (per-contributor). CLAUDE.md is shared and committed.
+.claude/
+
+# Temporary files
+.tmp/
+*.log
+
+# gradle and android
+.gradle/
+.kotlin/
+build/
+local.properties
+captures/
+*.apk
+*.aab
+
+# console keys and seeds: users supply their own, and they never enter the repository
+prod.keys
+title.keys
+aes_keys.txt
+boot9.bin
+seeddb.bin
