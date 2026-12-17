@@ -20,12 +20,14 @@ in `docs/superpowers/plans/`. Update this file whenever the layout or a check ch
 | ---------- | ----------------------------------------------------------- | ----------------------- |
 | `core/`    | Domain logic with no Android dependency, for both apps      | Kotlin/JVM              |
 | `app/`     | The Android app                                             | Kotlin, Jetpack Compose |
+| `tools/`   | Build-time tools run in CI, such as the data pack builder   | Kotlin/JVM              |
 | `docs/`    | Design, research and implementation plans                   | Markdown                |
 | `.beans/`  | Work tracking: milestones, epics, features and tasks        | beans                   |
 | `scripts/` | Check scripts, one step per CI job; `tests/` holds their bats tests | Bash            |
 
-The Gradle build lives at the repository root, so `core` and `app` (and later `desktop`) are
-sibling modules. `core` applies only the Kotlin JVM plugin and must never see the Android SDK.
+The Gradle build lives at the repository root, so `core`, `app` and `tools` (and later `desktop`)
+are sibling modules. `core` applies only the Kotlin JVM plugin and must never see the Android SDK.
+`tools` runs only on the JVM in CI, so the Android API limit doesn't apply to it.
 
 Each check script has one step per CI job, and `all` runs every step:
 
