@@ -88,15 +88,15 @@ class ScanRecords internal constructor(
         queries.recordFolderScan(rootId, folder, scanId, files, complete, error)
     }
 
-    /** How many of [folder]'s rows scan [scanId] has seen so far. */
-    fun seenIn(
+    /** The newest scan that saw any of [folder]'s rows, or 0 when it has none. */
+    fun lastSeen(
         rootId: Long,
         folder: String,
-        scanId: Long,
-    ): Int = queries.countSeen(rootId, folder, scanId).executeAsOne().toInt()
+    ): Long = queries.lastSeen(rootId, folder).executeAsOne()
 
     /**
-     * Deletes the rows, and their identities, that scan [scanId] didn't see in folders it walked in full. Folders it
+     * Deletes the rows, and their identities, that neither scan [scanId] nor a newer one saw in folders it walked in
+     * full. Folders it
      * walked only in part, or not at all, keep every row. Tracks of a deleted sheet become plain ROMs.
      */
     fun prune(scanId: Long) =

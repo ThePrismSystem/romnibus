@@ -127,7 +127,7 @@ class LibraryStoreTest {
         store.files.seen(seen, 2)
         store.scans.finishFolder(root.id, "snes", 2, complete = true, error = null)
         assertEquals(3, store.files.all().size)
-        assertEquals(1, store.scans.seenIn(root.id, "snes", 2))
+        assertEquals(2, store.scans.lastSeen(root.id, "snes"))
         store.scans.prune(2)
         assertEquals(
             listOf(seen, other).sorted(),

@@ -27,8 +27,10 @@ class ScanSteps(
 ) : StepExecutor {
     override fun isDone(spec: StepSpec): Boolean =
         when (spec) {
-            is ScanFolderStep -> library.scans.folder(spec.rootId, spec.folder)?.scanId == spec.scanId
-            is IdentifyStep -> library.scans.identified() == spec.scanId
+            // A newer scan's walk or identification makes an older scan's step moot,
+            // so a resumed older job can't undo it.
+            is ScanFolderStep -> (library.scans.folder(spec.rootId, spec.folder)?.scanId ?: 0) >= spec.scanId
+            is IdentifyStep -> (library.scans.identified() ?: 0) >= spec.scanId
             is CopyStep, is RenameStep, is MoveStep, is DeleteStep, is DownloadStep, is ImportDatStep -> refuse(spec)
         }
 
