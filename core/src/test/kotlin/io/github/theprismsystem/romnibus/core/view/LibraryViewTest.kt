@@ -295,6 +295,78 @@ class LibraryViewTest {
             assertEquals(emptyMap(), source.rowCalls)
         }
 
+    @Test
+    fun theScreenSaysWhenItHasLoaded() =
+        runTest {
+            val view = view()
+            assertEquals(false, view.screen.value.loaded)
+            runCurrent()
+            assertEquals(true, view.screen.value.loaded)
+        }
+
+    @Test
+    fun quickFilterCountsCoverTheWholeTab() =
+        runTest {
+            val view = view()
+            view.send(ViewInput.ToggleQuick(QuickFilter.MATCHED))
+            runCurrent()
+            val screen = view.screen.value
+            assertEquals(3, screen.rows.size)
+            assertEquals(
+                mapOf(QuickFilter.MATCHED to 3, QuickFilter.UNMATCHED to 1, QuickFilter.MISFILED to 0),
+                screen.counts,
+            )
+            assertEquals(screen.rows.map(LibraryTable::letterOf), screen.letters)
+        }
+
+    @Test
+    fun aViewWhoseStateCantBeSavedKeepsWorking() =
+        runTest {
+            driver.execute(null, "DROP TABLE view_state", 0)
+            val view = view()
+            view.sendAll(*press(PadButton.DOWN))
+            runCurrent()
+            assertEquals(
+                "snes",
+                view.screen.value.tab
+                    ?.pool,
+            )
+            assertEquals(1, view.screen.value.focus)
+        }
+
+    @Test
+    fun rowsThatFailToLoadLeaveTheViewWhereItWas() =
+        runTest {
+            source.failing += "gba"
+            val view = view()
+            view.sendAll(*press(PadButton.R1, PadButton.DOWN))
+            runCurrent()
+            assertEquals(
+                "snes",
+                view.screen.value.tab
+                    ?.pool,
+            )
+            assertEquals(1, view.screen.value.focus)
+        }
+
+    @Test
+    fun aViewWhoseTabsCantBeReadOpensEmptyAndRecovers() =
+        runTest {
+            source.tabsFail = true
+            val view = view()
+            runCurrent()
+            assertEquals(true, view.screen.value.loaded)
+            assertEquals(emptyList(), view.screen.value.tabs)
+            source.tabsFail = false
+            view.refresh()
+            runCurrent()
+            assertEquals(
+                "snes",
+                view.screen.value.tab
+                    ?.pool,
+            )
+        }
+
     private class FakeSource : RowSource {
         val tabs = mutableListOf(tab("snes"), tab("gba"), tab("psx"))
         val rows =
@@ -310,17 +382,21 @@ class LibraryViewTest {
                 "psx" to mutableListOf(row(20, "Foxtrot (USA)")),
             )
         var platformCalls = 0
+        val failing = mutableSetOf<String>()
+        var tabsFail = false
         val rowCalls = mutableMapOf<String, Int>()
         val threads: MutableList<String> = Collections.synchronizedList(mutableListOf())
 
         override fun platforms(): List<PlatformTab> {
             platformCalls++
             threads += Thread.currentThread().name
+            check(!tabsFail) { "Can't read the platforms" }
             return tabs.toList()
         }
 
         override fun rows(pool: String): List<LibraryRow> {
             rowCalls.merge(pool, 1, Int::plus)
+            check(pool !in failing) { "Can't read $pool" }
             threads += Thread.currentThread().name
             return rows[pool].orEmpty().toList()
         }
