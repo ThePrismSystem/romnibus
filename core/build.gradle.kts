@@ -1,4 +1,5 @@
 plugins {
+    `java-test-fixtures`
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.ktlint)
     alias(libs.plugins.detekt)
@@ -12,6 +13,9 @@ kotlin {
 
 dependencies {
     api(libs.sqldelight.runtime)
+
+    testFixturesImplementation(libs.junit)
+    testFixturesImplementation(libs.kotlin.test.junit)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlin.test.junit)

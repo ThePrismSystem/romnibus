@@ -16,3 +16,10 @@ complexity:
   LongParameterList:
     # Compose functions take their state, modifier and slots as parameters.
     ignoreAnnotated: ["Composable"]
+  TooManyFunctions:
+    # A class can't drop the functions its interface requires, so only its own count.
+    ignoreOverridden: true
+    # Storage has one function per file system operation (list, stat, child, open read and
+    # write, create file and directory, rename, move, delete, volume, free space); splitting
+    # it would only scatter them. Detekt reports at the threshold, so 13 allows twelve.
+    thresholdInInterfaces: 13
