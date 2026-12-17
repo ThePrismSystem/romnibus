@@ -1,5 +1,6 @@
 package io.github.theprismsystem.romnibus.core.view
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -13,7 +14,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 
-/** What the library screens draw: [rows] are the current tab's rows sorted and filtered, and [focus] indexes them. */
+/**
+ * What the library screens draw: [rows] are the current tab's rows sorted and filtered, [focus] indexes them, and
+ * [letters] holds each row's letter. [counts] counts the whole tab's rows each quick filter keeps. Until [loaded], the
+ * saved state hasn't been read and the screen holds only defaults.
+ */
 data class LibraryScreen(
     val state: ViewState,
     val tabs: List<PlatformTab>,
@@ -22,6 +27,9 @@ data class LibraryScreen(
     val focus: Int?,
     val area: InputArea,
     val hints: List<Hint>,
+    val letters: List<Char>,
+    val counts: Map<QuickFilter, Int>,
+    val loaded: Boolean,
 )
 
 /** Everything the screens can ask of the library view. */
@@ -108,18 +116,23 @@ class LibraryView(
 
     init {
         scope.launch(work) {
-            var model = reducer.open(store.load())
+            val saved = attempt { store.load() } ?: ViewState()
+            var model = attempt { reducer.open(saved) } ?: LibraryModel.empty(saved)
             show(model)
             for (input in inbox) {
+                // An input whose rows can't be read leaves the view as it was.
                 val (next, command) =
-                    input?.let { reducer.reduce(model, it) }
-                        ?: (reducer.open(model.state, model.area) to null)
+                    attempt {
+                        input?.let { reducer.reduce(model, it) } ?: (reducer.open(model.state, model.area) to null)
+                    }
+                        ?: (model to null)
                 model = next
                 show(model)
-                command?.let { outgoing.emit(it) }
+                command?.let { outgoing.tryEmit(it) }
             }
         }
-        scope.launch(work) { saves.filterNotNull().collect { store.save(it) } }
+        // A state that can't be saved, as on a full disk, is dropped; the next change tries again.
+        scope.launch(work) { saves.filterNotNull().collect { attempt { store.save(it) } } }
     }
 
     fun send(input: ViewInput) {
@@ -130,6 +143,16 @@ class LibraryView(
     fun refresh() {
         inbox.trySend(null)
     }
+
+    /** [block]'s result, or null when it throws anything but cancellation. */
+    private inline fun <T> attempt(block: () -> T): T? =
+        try {
+            block()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
 
     private fun show(model: LibraryModel) {
         current.value = model.screen()
@@ -147,6 +170,9 @@ class LibraryView(
                 null,
                 InputArea.TABLE,
                 Hints.of(InputArea.TABLE, hasSelection = false),
+                emptyList(),
+                emptyMap(),
+                loaded = false,
             )
     }
 }

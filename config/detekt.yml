@@ -35,7 +35,9 @@ exceptions:
     # start. JobEngine.kt is the one file that catches broadly, and it lets cancellation and
     # Errors through. FileHasher.kt also catches broadly: archive libraries throw unchecked
     # exceptions on corrupt input, and one bad file must become an error on that file instead
-    # of ending a scan. The other entries are the rule's default test excludes.
+    # of ending a scan. LibraryView.kt catches broadly too: a database or storage error while
+    # loading rows or saving the view state must leave the view working, not crash the app on
+    # the next button press. The other entries are the rule's default test excludes.
     excludes:
       - '**/test/**'
       - '**/androidTest/**'
@@ -47,3 +49,4 @@ exceptions:
       - '**/iosTest/**'
       - '**/core/jobs/JobEngine.kt'
       - '**/core/hash/FileHasher.kt'
+      - '**/core/view/LibraryView.kt'

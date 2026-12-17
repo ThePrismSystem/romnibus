@@ -12,9 +12,36 @@ internal data class LibraryModel(
     val shown: List<LibraryRow>,
     val cursor: TableCursor,
     val area: InputArea,
+    val letters: List<Char> = emptyList(),
+    val counts: Map<QuickFilter, Int> = emptyMap(),
 ) {
     fun screen() =
-        LibraryScreen(state, tabs, tab, shown, cursor.focus, area, Hints.of(area, cursor.selected.isNotEmpty()))
+        LibraryScreen(
+            state,
+            tabs,
+            tab,
+            shown,
+            cursor.focus,
+            area,
+            Hints.of(area, cursor.selected.isNotEmpty()),
+            letters,
+            counts,
+            loaded = true,
+        )
+
+    companion object {
+        /** A view with nothing to show, for when even the tabs can't be read. */
+        fun empty(state: ViewState) =
+            LibraryModel(
+                state,
+                emptyList(),
+                null,
+                emptyList(),
+                emptyList(),
+                TableCursor(null, emptySet()),
+                InputArea.TABLE,
+            )
+    }
 
     /** Moves the cursor and writes its selection and focused file into the state. */
     fun withCursor(cursor: TableCursor) =
@@ -31,7 +58,12 @@ internal data class LibraryModel(
         val shown = LibraryTable.apply(all, state.sort, state.quick, state.search)
         val focus = shown.indexOfFirst { it.fileId == state.focused }.takeIf { it >= 0 } ?: shown.indices.firstOrNull()
         val visible = state.firstVisible?.takeIf { id -> shown.any { it.fileId == id } }
-        return copy(shown = shown, state = state.copy(firstVisible = visible))
-            .withCursor(TableCursor(focus, state.selected))
+        val counts = QuickFilter.entries.associateWith { filter -> all.count { LibraryTable.meets(it, filter) } }
+        return copy(
+            shown = shown,
+            state = state.copy(firstVisible = visible),
+            letters = LibraryTable.lettersOf(shown),
+            counts = counts,
+        ).withCursor(TableCursor(focus, state.selected))
     }
 }

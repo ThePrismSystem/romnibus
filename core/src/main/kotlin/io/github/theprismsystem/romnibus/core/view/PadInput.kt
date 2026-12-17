@@ -44,11 +44,17 @@ object PadInput {
         cursor: TableCursor,
         button: PadButton,
         rows: List<LibraryRow>,
+        letters: List<Char> = LibraryTable.lettersOf(rows),
     ): PadResult {
         val at = cursor.copy(focus = if (rows.isEmpty()) null else cursor.focus?.coerceIn(0, rows.lastIndex))
         return when (button) {
-            PadButton.UP, PadButton.DOWN, PadButton.LEFT, PadButton.RIGHT -> PadResult(move(at, button, rows), null)
-            PadButton.A -> PadResult(toggle(at, rows), null)
+            PadButton.UP, PadButton.DOWN, PadButton.LEFT, PadButton.RIGHT ->
+                PadResult(
+                    move(at, button, rows, letters),
+                    null,
+                )
+            // Android repeats a held key; while A is held its repeats change nothing.
+            PadButton.A -> PadResult(if (at.held) at else toggle(at, rows), null)
             PadButton.Y -> PadResult(markGame(at, rows), null)
             PadButton.B ->
                 if (at.selected.isEmpty()) {
@@ -73,14 +79,15 @@ object PadInput {
         at: TableCursor,
         button: PadButton,
         rows: List<LibraryRow>,
+        letters: List<Char>,
     ): TableCursor {
         val from = at.focus ?: return at.copy(focus = if (rows.isEmpty()) null else 0)
         val to =
             when (button) {
                 PadButton.UP -> (from - 1).coerceAtLeast(0)
                 PadButton.DOWN -> (from + 1).coerceAtMost(rows.lastIndex)
-                PadButton.LEFT -> LibraryTable.jump(rows, from, -1)
-                else -> LibraryTable.jump(rows, from, 1)
+                PadButton.LEFT -> LibraryTable.jumpIn(letters, from, -1)
+                else -> LibraryTable.jumpIn(letters, from, 1)
             }
         val anchor = at.anchor?.coerceIn(0, rows.lastIndex)
         val moved = at.copy(focus = to)

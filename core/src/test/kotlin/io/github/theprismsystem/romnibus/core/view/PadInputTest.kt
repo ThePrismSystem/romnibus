@@ -154,4 +154,18 @@ class PadInputTest {
             assertEquals(emptySet(), result.cursor.selected, button.name)
         }
     }
+
+    @Test
+    fun aRepeatedAWhileHeldChangesNothing() {
+        val held = press(top.copy(focus = 1), PadButton.A)
+        assertEquals(held, PadInput.press(held, PadButton.A, rows).cursor)
+        assertEquals(setOf(11L, 12L), press(held, PadButton.A, PadButton.DOWN).selected)
+    }
+
+    @Test
+    fun lettersGivenWithTheRowsDecideTheJumps() {
+        val letters = listOf('A', 'B', 'B', 'B', 'C', 'C')
+        assertEquals(4, PadInput.press(top.copy(focus = 1), PadButton.RIGHT, rows, letters).cursor.focus)
+        assertEquals(listOf('A', 'A', 'B', 'C', 'C', 'D'), LibraryTable.lettersOf(rows))
+    }
 }

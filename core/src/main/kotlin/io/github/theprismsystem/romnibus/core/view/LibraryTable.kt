@@ -5,8 +5,6 @@ import java.util.Locale
 
 /** Sorting, filtering, searching and letter jumps over a platform's rows. */
 object LibraryTable {
-    private val MARKS = Regex("\\p{Mn}+")
-
     /**
      * The rows that meet any of the [quick] filters and contain [search] in their title or path, sorted by [sort] in
      * order with the path breaking ties.
@@ -30,9 +28,10 @@ object LibraryTable {
     }
 
     /** The title's first letter, A to Z with accents ignored, or `#`. */
-    fun letterOf(row: LibraryRow): Char = letterOf(fold(row.title))
+    fun letterOf(row: LibraryRow): Char = initialOf(fold(row.title))
 
-    private fun letterOf(folded: String): Char = folded.firstOrNull()?.uppercaseChar()?.takeIf { it in 'A'..'Z' } ?: '#'
+    /** Every row's letter, in order, worked out once for the jumps and the letter index. */
+    fun lettersOf(rows: List<LibraryRow>): List<Char> = rows.map(::letterOf)
 
     /**
      * The first row of the next letter block ([step] 1) or the previous one ([step] -1) in list order, or [from] when
@@ -42,27 +41,25 @@ object LibraryTable {
         rows: List<LibraryRow>,
         from: Int,
         step: Int,
+    ): Int = jumpIn(lettersOf(rows), from, step)
+
+    /** [jump] over letters already worked out with [lettersOf]. */
+    fun jumpIn(
+        letters: List<Char>,
+        from: Int,
+        step: Int,
     ): Int {
-        val letters = rows.map(::letterOf)
         val start = blockStart(letters, from)
         return when {
-            rows.isEmpty() -> from
-            step > 0 -> (from + 1 until rows.size).firstOrNull { letters[it] != letters[from] } ?: from
+            letters.isEmpty() -> from
+            step > 0 -> (from + 1 until letters.size).firstOrNull { letters[it] != letters[from] } ?: from
             start == 0 -> from
             else -> blockStart(letters, start - 1)
         }
     }
 
-    private fun blockStart(
-        letters: List<Char>,
-        index: Int,
-    ): Int {
-        var start = index
-        while (start > 0 && letters[start - 1] == letters[index]) start--
-        return start
-    }
-
-    private fun meets(
+    /** Whether [row] meets the quick [filter]. */
+    fun meets(
         row: LibraryRow,
         filter: QuickFilter,
     ) = when (filter) {
@@ -79,7 +76,7 @@ object LibraryTable {
         when (key.column) {
             Column.GAME ->
                 directed(
-                    compareBy({ letterOf(titles.getValue(it.fileId)) != '#' }, { titles.getValue(it.fileId) }),
+                    compareBy({ initialOf(titles.getValue(it.fileId)) != '#' }, { titles.getValue(it.fileId) }),
                     key.descending,
                 )
             Column.REGION -> missingLast(key.descending) { it.regions.firstOrNull() }
@@ -97,7 +94,21 @@ object LibraryTable {
         descending: Boolean,
         selector: (LibraryRow) -> T?,
     ): Comparator<LibraryRow> = compareBy(nullsLast(if (descending) reverseOrder() else naturalOrder<T>()), selector)
+}
 
-    private fun fold(text: String) =
-        Normalizer.normalize(text, Normalizer.Form.NFD).replace(MARKS, "").lowercase(Locale.ROOT)
+private val MARKS = Regex("\\p{Mn}+")
+
+/** Lower case with accents and other combining marks removed, for search and for the letter index. */
+private fun fold(text: String) =
+    Normalizer.normalize(text, Normalizer.Form.NFD).replace(MARKS, "").lowercase(Locale.ROOT)
+
+private fun initialOf(folded: String): Char = folded.firstOrNull()?.uppercaseChar()?.takeIf { it in 'A'..'Z' } ?: '#'
+
+private fun blockStart(
+    letters: List<Char>,
+    index: Int,
+): Int {
+    var start = index
+    while (start > 0 && letters[start - 1] == letters[index]) start--
+    return start
 }
