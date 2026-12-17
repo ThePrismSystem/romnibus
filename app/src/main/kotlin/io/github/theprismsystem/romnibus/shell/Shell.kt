@@ -52,6 +52,20 @@ class Shell(
     /** The display the panel screen is open on, or null. */
     val panelsOn = MutableStateFlow<Int?>(null)
 
+    /** Displays Android wouldn't start Romnibus on, which placement leaves out for the rest of the process. */
+    val unreachable = MutableStateFlow<Set<Int>>(emptySet())
+
+    /** Fires when the table closes for good, so the panel screen doesn't outlive it. */
+    val tableClosed = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** The table's task, which the panel screen hands the keys back to once it's open. */
+    @Volatile
+    var tableTask: Int? = null
+
+    /** Set from when the table starts the panel screen until the panel screen hands the keys back. */
+    @Volatile
+    var handBack = false
+
     init {
         scope.launch(Dispatchers.Main) {
             app.libraryView.commands.collect { command ->

@@ -3,6 +3,7 @@ package io.github.theprismsystem.romnibus.shell
 import android.app.ActivityOptions
 import android.content.Intent
 import android.os.Bundle
+import android.util.Log
 import android.view.KeyEvent
 import android.view.Window
 import androidx.activity.ComponentActivity
@@ -30,6 +31,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** Where the roles put the screens, and whether a second display is there to use at all. */
@@ -64,18 +66,29 @@ abstract class ShellActivity : ComponentActivity() {
                 .filter { it.loaded }
                 .map { it.state.screens to it.state.swapped }
                 .distinctUntilChanged()
+        // Android started this activity away from the display it was sent to, so that display isn't used again.
+        val target = intent.getIntExtra(EXTRA_DISPLAY, NO_DISPLAY)
+        if (target != NO_DISPLAY && target != displayId) shell.unreachable.update { it + target }
+        // Asleep, every display is off; placing then would close the panels and open them again on waking, and
+        // opening them takes the keys. So placement waits while the default display is off.
+        val awake = app.screens.screens().filter { screens -> screens.any { it.isDefault && it.isOn } }
         lifecycleScope.launch {
-            combine(app.screens.screens(), modes) { screens, (mode, swapped) ->
+            combine(awake, modes, shell.unreachable) { screens, (mode, swapped), refused ->
+                val usable = screens.filter { it.id !in refused }.ifEmpty { screens }
                 Placement(
-                    ScreenAssignment.assign(screens, mode, swapped),
-                    ScreenAssignment.assign(screens, ScreenMode.AUTO, swapped = false).panels != null,
+                    ScreenAssignment.assign(usable, mode, swapped),
+                    ScreenAssignment.assign(usable, ScreenMode.AUTO, swapped = false).panels != null,
                 )
             }.distinctUntilChanged().collect {
                 placed.value = it
                 shell.twoScreens.value = it.twoScreens
             }
         }
-        lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { placed.filterNotNull().collect(::place) } }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                placed.filterNotNull().collect { if (!isFinishing) place(it) }
+            }
+        }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 while (true) {
@@ -108,14 +121,40 @@ abstract class ShellActivity : ComponentActivity() {
     @Composable
     protected abstract fun Screen()
 
-    /** Starts this activity afresh on [display], in a task of its own, and closes this one. */
+    /** Whether this activity is closing to start again on another display. */
+    protected var moving = false
+        private set
+
+    /**
+     * Starts [intent] on [display] and says whether Android let it. A display that refuses, such as one just removed,
+     * isn't used again in this process.
+     */
+    protected fun launchOn(
+        intent: Intent,
+        display: Int,
+    ): Boolean =
+        try {
+            startActivity(
+                intent.putExtra(EXTRA_DISPLAY, display),
+                ActivityOptions.makeBasic().setLaunchDisplayId(display).toBundle(),
+            )
+            true
+        } catch (e: SecurityException) {
+            Log.w(TAG, "Display $display refused Romnibus", e)
+            app.shell.unreachable.update { it + display }
+            false
+        }
+
+    /** Starts this activity afresh on [display], in a task of its own, then closes this one if that worked. */
     protected fun moveTo(display: Int) {
         val intent =
             Intent(this, javaClass).addFlags(
                 Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK,
             )
-        finishAndRemoveTask()
-        startActivity(intent, ActivityOptions.makeBasic().setLaunchDisplayId(display).toBundle())
+        if (launchOn(intent, display)) {
+            moving = true
+            finishAndRemoveTask()
+        }
     }
 
     /** System Back acts as B on this screen: it closes the open overlay, or else goes to the view. */
@@ -140,7 +179,8 @@ abstract class ShellActivity : ComponentActivity() {
         return when {
             event.repeatCount > 0 && button !in REPEATING -> true
             app.shell.overlay.value != null -> {
-                if (down) app.shell.key(button)
+                // A key let go under an overlay is let go in the view as well, so a held A doesn't stay held.
+                if (down) app.shell.key(button) else app.libraryView.send(ViewInput.Release(button))
                 true
             }
             else -> pad(event, button, down)
@@ -162,5 +202,8 @@ abstract class ShellActivity : ComponentActivity() {
 
     private companion object {
         const val JOB_READ_MILLIS = 1_000L
+        const val TAG = "Romnibus"
+        const val EXTRA_DISPLAY = "io.github.theprismsystem.romnibus.DISPLAY"
+        const val NO_DISPLAY = -1
     }
 }

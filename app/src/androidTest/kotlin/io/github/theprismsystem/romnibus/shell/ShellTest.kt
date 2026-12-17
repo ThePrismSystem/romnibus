@@ -5,6 +5,7 @@ import android.app.ActivityOptions
 import android.content.Intent
 import android.content.res.Configuration
 import android.hardware.display.DisplayManager
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.Display
 import android.view.KeyEvent
@@ -66,7 +67,10 @@ class ShellTest {
     private var root: LibraryRoot? = null
 
     @Before
-    fun setUp() = resetView()
+    fun setUp() {
+        app.shell.close()
+        resetView()
+    }
 
     @After
     fun tearDown() {
@@ -160,8 +164,91 @@ class ShellTest {
         val id = runBlocking { LibraryScans(app).scan() }
         val main = activities<MainActivity>().single()
         instrumentation.runOnMainSync { main.onBackPressedDispatcher.onBackPressed() }
-        await("the table to leave") { activities<MainActivity>(Stage.RESUMED).isEmpty() }
+        // Back moves the table behind other apps; it doesn't close it, and the job goes on.
+        await("the table to go to the back") { activities<MainActivity>(Stage.STOPPED) == listOf(main) }
+        assertEquals(false, app.journal.job(id)?.state in setOf(JobState.PAUSED, JobState.FAILED))
         awaitState(id, JobState.DONE)
+    }
+
+    @Test
+    fun theControllerDrivesTheTableAfterThePanelsOpen() {
+        root = DemoLibrary.seed(app)
+        launchMain(Display.DEFAULT_DISPLAY)
+        awaitPlaced(table = Display.DEFAULT_DISPLAY, panels = small)
+        await("the rows") { app.libraryView.screen.value.rows.size > 2 }
+        val main = activities<MainActivity>().single()
+        await("the table to have the keys") { main.hasWindowFocus() }
+        val before = app.libraryView.screen.value.state.focused
+        // A key sent just as the focus moves can be dropped on the way, so it's sent until one arrives.
+        await("the table's cursor to move") {
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN)
+            app.libraryView.screen.value.state.focused != before
+        }
+    }
+
+    @Test
+    fun closingTheTableClosesThePanels() {
+        launchMain(Display.DEFAULT_DISPLAY)
+        awaitPlaced(table = Display.DEFAULT_DISPLAY, panels = small)
+        val main = activities<MainActivity>().single()
+        instrumentation.runOnMainSync { main.finishAndRemoveTask() }
+        await("the panels to close") { activities<PanelActivity>().isEmpty() }
+    }
+
+    @Test
+    fun aDisplayThatRefusesTheAppLeavesThePanelsBesideTheTable() {
+        val large = runBlocking { DisplayScreens(app).screens().first() }.single { it.isDefault }
+        app.screens = FakeScreens(listOf(large, large.copy(id = REFUSING, widthPx = 1240, isDefault = false)))
+        launchMain(Display.DEFAULT_DISPLAY)
+        await("the panels beside the table") {
+            compose.onAllNodes(hasTag(SIDE_PANEL)).fetchSemanticsNodes().isNotEmpty()
+        }
+        awaitPlaced(table = Display.DEFAULT_DISPLAY, panels = null)
+    }
+
+    @Test
+    fun sleepLeavesThePanelsWhereTheyAre() {
+        val screens = FakeScreens(runBlocking { DisplayScreens(app).screens().first() })
+        app.screens = screens
+        launchMain(Display.DEFAULT_DISPLAY)
+        awaitPlaced(table = Display.DEFAULT_DISPLAY, panels = small)
+        val panel = activities<PanelActivity>().single()
+        val awake = screens.current.value
+        screens.current.value = awake.map { it.copy(isOn = false) }
+        instrumentation.waitForIdleSync()
+        assertEquals(false, panel.isFinishing)
+        screens.current.value = awake
+        instrumentation.waitForIdleSync()
+        assertEquals(listOf(panel), activities<PanelActivity>())
+    }
+
+    @Test
+    fun aButtonReleasedUnderTheMenuIsReleasedInTheTable() {
+        root = DemoLibrary.seed(app)
+        launchMain(Display.DEFAULT_DISPLAY)
+        awaitPlaced(table = Display.DEFAULT_DISPLAY, panels = small)
+        await("the rows") { app.libraryView.screen.value.rows.size > 2 }
+        val main = activities<MainActivity>().single()
+        val first =
+            app.libraryView.screen.value.rows[0]
+                .fileId
+        app.libraryView.send(ViewInput.FocusRow(first))
+        await("the first row to take focus") { app.libraryView.screen.value.state.focused == first }
+        key(main, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_A)
+        await("the row to be selected") { app.libraryView.screen.value.state.selected.size == 1 }
+        press(main, KeyEvent.KEYCODE_BUTTON_SELECT)
+        await("the actions menu to open") { app.shell.overlay.value is Overlay.Actions }
+        key(main, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BUTTON_A)
+        press(main, KeyEvent.KEYCODE_BUTTON_B)
+        await("the actions menu to close") { app.shell.overlay.value == null }
+        press(main, KeyEvent.KEYCODE_DPAD_DOWN)
+        press(main, KeyEvent.KEYCODE_DPAD_DOWN)
+        val third =
+            app.libraryView.screen.value.rows[2]
+                .fileId
+        await("the cursor to reach the third row") { app.libraryView.screen.value.state.focused == third }
+        // A still held would have selected every row the cursor passed.
+        assertEquals(setOf(first), app.libraryView.screen.value.state.selected)
     }
 
     @Test
@@ -175,7 +262,7 @@ class ShellTest {
         compose.onNode(hasText(SCAN_NAME) and hasClickAction()).assertIsDisplayed()
         compose.onNodeWithTag(RESUME_PROMPT).assert(hasAnyAncestor(hasTestTag(TABLE)))
         capture("library", "resume-prompt")
-        assertEquals(JobState.QUEUED, app.journal.job(id)?.state)
+        assertEquals(JobState.RUNNING, app.journal.job(id)?.state)
         compose.onNode(hasText(CONTINUE) and hasClickAction()).performClick()
         awaitState(id, JobState.DONE)
     }
@@ -230,6 +317,13 @@ class ShellTest {
         capture("library", "actions-menu-one-screen")
     }
 
+    /** Sends one [action] of [code] to [activity], as a controller would while its window has the keys. */
+    private fun key(
+        activity: Activity,
+        action: Int,
+        code: Int,
+    ) = instrumentation.runOnMainSync { activity.window.decorView.dispatchKeyEvent(KeyEvent(action, code)) }
+
     /** Presses and releases [code] in [activity], as a controller would while its window has the keys. */
     private fun press(
         activity: Activity,
@@ -264,9 +358,11 @@ class ShellTest {
         }
     }
 
-    /** Queues a scan without starting the job service, as a kill leaves one, in a process that hasn't asked yet. */
+    /** Leaves a scan running at its first step, as a kill does, in a process that hasn't asked about it yet. */
     private fun leftRunning(): JobId {
         val id = app.engine.enqueue("scan", BatchId.random(), LibraryScanner(app.storage, app.library).plan())
+        app.journal.moveJob(id, setOf(JobState.QUEUED), JobState.RUNNING)
+        app.journal.startStep(id, 0)
         app.resumeAsked = false
         return id
     }
@@ -314,8 +410,11 @@ class ShellTest {
         }
     }
 
+    // Reading the output to its end waits for the command to finish.
     private fun shell(command: String) {
-        instrumentation.uiAutomation.executeShellCommand(command).close()
+        ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command)).use {
+            it.readBytes()
+        }
     }
 
     private fun hasTag(tag: String) = hasTestTag(tag)
@@ -330,6 +429,9 @@ class ShellTest {
 
     private companion object {
         const val TIMEOUT_MILLIS = 30_000L
+
+        // A display id no display has, so Android refuses to start an activity on it.
+        const val REFUSING = 4242
         const val POLL_MILLIS = 100L
         const val SIDE_PANEL = "side-panel"
         const val TABLE = "table"

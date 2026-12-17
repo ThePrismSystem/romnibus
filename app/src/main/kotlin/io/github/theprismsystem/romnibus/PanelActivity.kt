@@ -1,5 +1,7 @@
 package io.github.theprismsystem.romnibus
 
+import android.app.ActivityManager
+import android.os.Bundle
 import android.view.KeyEvent
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -7,12 +9,14 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.lifecycle.lifecycleScope
 import io.github.theprismsystem.romnibus.core.view.InputArea
 import io.github.theprismsystem.romnibus.core.view.PadButton
 import io.github.theprismsystem.romnibus.shell.Panels
 import io.github.theprismsystem.romnibus.shell.PanelsStyle
 import io.github.theprismsystem.romnibus.shell.Placement
 import io.github.theprismsystem.romnibus.shell.ShellActivity
+import kotlinx.coroutines.launch
 
 /**
  * The panel screen on the second display. Its manifest entry gives it a task of its own, launched once, and kept out
@@ -21,6 +25,23 @@ import io.github.theprismsystem.romnibus.shell.ShellActivity
 @DeviceOnly
 class PanelActivity : ShellActivity() {
     override val area = InputArea.PANEL
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        lifecycleScope.launch { app.shell.tableClosed.collect { finishAndRemoveTask() } }
+    }
+
+    // Starting an activity gives its display the keys. The controller works the table, so once the table has opened
+    // this screen, the table's task comes back to the front and takes them back.
+    override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
+        super.onTopResumedActivityChanged(isTopResumedActivity)
+        if (!isTopResumedActivity || !app.shell.handBack) return
+        app.shell.handBack = false
+        val table = app.shell.tableTask
+        getSystemService(
+            ActivityManager::class.java,
+        ).appTasks.firstOrNull { it.taskInfo?.taskId == table }?.moveToFront()
+    }
 
     override fun onStart() {
         super.onStart()
