@@ -66,27 +66,41 @@ class FileHasher(
             }
         }
 
+    /**
+     * Takes the CRC32s from the 7z header unless the platform needs the bytes or an entry has none, so usually no
+     * decoder is built. Decoders get at most half the heap: a bigger dictionary, such as 7-Zip's 1.5 GiB for large
+     * discs, makes the file an error instead of running the app out of memory.
+     */
     private fun sevenZip(
         channel: SeekableByteChannel,
         rules: HashRules,
         mode: HashMode,
     ): List<EntryHash> =
-        SevenZFile.builder().setSeekableByteChannel(channel).get().use { archive ->
-            generateSequence { archive.nextEntry }
-                .filterNot { it.isDirectory }
-                .map { sevenZipEntry(archive, it, rules, mode) }
-                .toList()
-        }
+        SevenZFile
+            .builder()
+            .setSeekableByteChannel(channel)
+            .setMaxMemoryLimitKiB(decoderLimitKiB())
+            .get()
+            .use { archive ->
+                val files = archive.entries.filterNot { it.isDirectory }
+                val needsBytes = mode == HashMode.FULL && rules.needsBytes
+                if (!needsBytes && files.all { it.hasCrc || !it.hasStream() }) {
+                    // An entry without a stream is empty, and its CRC stays 0, the CRC32 of no bytes.
+                    files.map { EntryHash(it.name, it.size, crc(it.crcValue)) }
+                } else {
+                    generateSequence { archive.nextEntry }
+                        .filterNot { it.isDirectory }
+                        .map { decoded(archive, it, rules, mode) }
+                        .toList()
+                }
+            }
 
-    /** Takes the CRC32 7z stores unless the platform needs the bytes; otherwise decompresses the current entry. */
-    private fun sevenZipEntry(
+    private fun decoded(
         archive: SevenZFile,
         entry: SevenZArchiveEntry,
         rules: HashRules,
         mode: HashMode,
     ): EntryHash {
-        val needsBytes = mode == HashMode.FULL && rules.needsBytes
-        if (entry.hasCrc && !needsBytes) return EntryHash(entry.name, entry.size, crc(entry.crcValue))
         val hashed = RomHasher.hash(entry.name, CurrentEntry(archive), entry.size, rules)
         return if (mode == HashMode.CRC_ONLY) EntryHash(hashed.name, hashed.size, hashed.crc32) else hashed
     }
@@ -107,6 +121,11 @@ class FileHasher(
     private companion object {
         const val CP437 = "IBM437"
 
-        fun crc(value: Long): String? = if (value < 0) null else "%08x".format(value)
+        const val KIB = 1024
+
+        fun crc(value: Long): String = "%08x".format(value)
+
+        fun decoderLimitKiB(): Int =
+            (Runtime.getRuntime().maxMemory() / 2 / KIB).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
     }
 }

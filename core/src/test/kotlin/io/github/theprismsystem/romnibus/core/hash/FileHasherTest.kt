@@ -116,7 +116,24 @@ class FileHasherTest {
 
     @Test
     fun sevenZipEntriesUseTheirStoredCrc() {
+        val roms = listOf(generated(2048, seed = 1), generated(300, seed = 2))
+        val archive = ArchiveFixtures.solidSevenZip(listOf("ff.bin" to roms[0], "ff2.bin" to roms[1]))
+        // Damage the stored data: the CRCs can only come from the header.
+        archive[40] = (archive[40] + 1).toByte()
+        for (mode in listOf(HashMode.CRC_ONLY, HashMode.FULL)) {
+            val hashed = hash("ffight.7z", archive, mode = mode)
+            assertNull(hashed.error, mode.name)
+            assertEquals(
+                listOf(EntryHash("ff.bin", 2048, crc(roms[0])), EntryHash("ff2.bin", 300, crc(roms[1]))),
+                hashed.entries,
+            )
+        }
+    }
+
+    @Test
+    fun sevenZipEntriesWithoutAStoredCrcAreDecoded() {
         val rom = generated(2048)
+        // SevenZOutputFile's CRCs are ones SevenZFile doesn't report.
         val entry =
             hash(
                 "ffight.7z",
@@ -124,6 +141,29 @@ class FileHasherTest {
                 mode = HashMode.CRC_ONLY,
             ).entries.single()
         assertEquals(EntryHash("ff.bin", 2048, crc(rom)), entry)
+    }
+
+    @Test
+    fun aHugeSevenZipDictionaryIsNeverAllocated() {
+        val rom = generated(1024)
+        // Property 37 is a 1.5 GiB LZMA2 dictionary, what 7-Zip's -md=1536m writes for large discs.
+        val archive = ArchiveFixtures.solidSevenZip(listOf("Game.smc" to headered(rom)), lzma2DictionaryProperty = 37)
+        assertEquals(crc(headered(rom)), hash("Game.7z", archive, mode = HashMode.CRC_ONLY).entries.single().crc32)
+        val needingBytes = hash("Game.7z", archive, copier)
+        assertNotNull(needingBytes.error)
+        assertTrue(needingBytes.entries.isEmpty())
+    }
+
+    @Test
+    fun zipInCrcOnlyModeKeepsSizeAndCrc() {
+        val rom = generated(3000)
+        val entry =
+            hash(
+                "sf2.zip",
+                ArchiveFixtures.zip(listOf("sf2.bin" to rom)),
+                mode = HashMode.CRC_ONLY,
+            ).entries.single()
+        assertEquals(EntryHash("sf2.bin", 3000, crc(rom)), entry)
     }
 
     @Test

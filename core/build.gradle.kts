@@ -20,7 +20,7 @@ dependencies {
     api(libs.sqldelight.runtime)
     api(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.serialization.json)
-    // Commons Compress reads zip and 7z. It declares XZ (LZMA in 7z and zip) and zstd-jni (zstd in
+    // Commons Compress reads zip and 7z. It declares XZ (LZMA and LZMA2 in 7z) and zstd-jni (zstd in
     // zip) optional, so they're named here.
     implementation(libs.commons.compress)
     implementation(libs.xz)
