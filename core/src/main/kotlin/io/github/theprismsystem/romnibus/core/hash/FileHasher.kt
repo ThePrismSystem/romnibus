@@ -1,11 +1,13 @@
 package io.github.theprismsystem.romnibus.core.hash
 
+import io.github.theprismsystem.romnibus.core.disc.ChdHeaders
 import io.github.theprismsystem.romnibus.core.storage.NotFoundException
 import io.github.theprismsystem.romnibus.core.storage.Ref
 import io.github.theprismsystem.romnibus.core.storage.Storage
 import org.apache.commons.compress.archivers.sevenz.SevenZArchiveEntry
 import org.apache.commons.compress.archivers.sevenz.SevenZFile
 import org.apache.commons.compress.archivers.zip.ZipFile
+import java.io.IOException
 import java.io.InputStream
 import java.nio.channels.SeekableByteChannel
 
@@ -39,6 +41,7 @@ class FileHasher(
             Container.RAW -> if (mode == HashMode.CRC_ONLY) emptyList() else listOf(raw(ref, name, rules))
             Container.ZIP -> storage.openChannel(ref).use { zip(it, rules, mode) }
             Container.SEVEN_ZIP -> storage.openChannel(ref).use { sevenZip(it, rules, mode) }
+            Container.CHD -> listOf(chd(ref, name))
         }
 
     private fun raw(
@@ -48,6 +51,15 @@ class FileHasher(
     ): EntryHash {
         val size = storage.stat(ref)?.size ?: throw NotFoundException(name)
         return storage.openRead(ref).use { RomHasher.hash(name, it, size, rules) }
+    }
+
+    /** A CHD's one entry: the image's logical size and raw SHA-1, from the header, with no CRC32 or MD5. */
+    private fun chd(
+        ref: Ref,
+        name: String,
+    ): EntryHash {
+        val header = storage.openRead(ref).use { ChdHeaders.read(it) } ?: throw IOException("Not a CHD file")
+        return EntryHash(name, header.logicalBytes, null, sha1 = header.rawSha1)
     }
 
     /** Old zips name entries in CP437 without the UTF-8 flag; entries with the flag still read as UTF-8. */

@@ -575,6 +575,7 @@ Bean: `romnibus-8zdp`, under CHD header identification (`romnibus-h134`). Branch
     - The version is the 4 bytes at 12. A parent SHA-1 of all zeros is null.
   - `Container.CHD` for `.chd`. `FileHasher` reads only the header: one entry with `size = logicalBytes`, `sha1 = rawSha1` and no CRC32 or MD5. A file that isn't a CHD gets an error.
   - `Identifier`: a hit for a `CHD` file has `exactContent = false`, because the DAT describes the image the CHD was made from, not the CHD.
+  - Only DVD and hard disk CHDs (`chdman createdvd`, `createhd`) match this way. A CD CHD (`createcd`) stores 2448-byte frames with subcode and padding, so its raw SHA-1 matches no Redump track and it falls back to its name; `romnibus-tn00` tracks identifying CD CHDs by hash.
 
 - [ ] **Step 1: Write the failing tests.**
 

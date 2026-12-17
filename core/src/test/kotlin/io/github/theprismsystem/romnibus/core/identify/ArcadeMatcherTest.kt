@@ -272,6 +272,21 @@ class ArcadeMatcherTest {
         assertEquals(listOf(neogeo), dats.gamesWithRom(FBNEO, "91b64be3", 131072))
     }
 
+    @Test
+    fun aChdIsNotMatchedAsASet() {
+        // A MAME disk image sits beside its set and is named after it, but it has no CRC32 to match a ROM by.
+        val chd =
+            HashedFile(
+                "ffight.chd",
+                Container.CHD,
+                listOf(EntryHash("ffight.chd", 1_000_000, null, sha1 = "5a".repeat(20))),
+                null,
+            )
+        val id = Identifier(dats).identify(chd, Platforms.all.getValue("fbneo"), fbneo)
+        assertNull(id.arcade)
+        assertEquals(MatchKind.UNKNOWN, id.kind)
+    }
+
     private companion object {
         const val FBNEO = "FinalBurn Neo - Arcade Games"
     }

@@ -250,9 +250,38 @@ class FileHasherTest {
     }
 
     @Test
+    fun chdReportsItsRawSha1AndLogicalSize() {
+        val raw = ByteArray(20) { 0x5a }
+        val header =
+            java.nio.ByteBuffer
+                .allocate(124)
+                .put("MComprHD".toByteArray(Charsets.US_ASCII))
+                .putInt(124)
+                .putInt(5)
+                .putLong(32, 4_700_000_000)
+                .put(64, raw)
+                .array()
+        val hashed = hash("Game (USA).chd", header + ByteArray(1000))
+        assertNull(hashed.error)
+        assertEquals(Container.CHD, hashed.container)
+        assertEquals(
+            listOf(EntryHash("Game (USA).chd", 4_700_000_000, null, sha1 = raw.joinToString("") { "%02x".format(it) })),
+            hashed.entries,
+        )
+    }
+
+    @Test
+    fun aFileNamedChdThatIsNotOneIsAnError() {
+        val hashed = hash("Fake.chd", generated(500))
+        assertNotNull(hashed.error)
+        assertTrue(hashed.entries.isEmpty())
+    }
+
+    @Test
     fun containersComeFromTheExtension() {
         assertEquals(Container.ZIP, containerOf("A.ZIP"))
         assertEquals(Container.SEVEN_ZIP, containerOf("a.7z"))
+        assertEquals(Container.CHD, containerOf("Game (USA).CHD"))
         assertEquals(Container.RAW, containerOf("a.sfc"))
         assertEquals(Container.RAW, containerOf("zip"))
     }

@@ -14,7 +14,7 @@ data class Misfile(
 
 /**
  * What a file was identified as. [exactContent] is true only when the file's own bytes matched; a match through
- * headerless or byte-swapped hashes has [altKind] instead.
+ * headerless or byte-swapped hashes has [altKind] instead, and a CHD's match is through the image it holds.
  */
 data class Identity(
     val kind: MatchKind = MatchKind.UNKNOWN,
