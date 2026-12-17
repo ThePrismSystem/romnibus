@@ -87,7 +87,9 @@ class Identifier(
                                 a.kind
                         }
                     }.orEmpty()
-        hits.firstOrNull { it.first.datName == platform.dat }?.let { (rom, altKind) -> return Hit(rom, altKind, null) }
+        hits.firstOrNull { platform.ownsDat(it.first.datName) }?.let { (rom, altKind) ->
+            return Hit(rom, altKind, null)
+        }
         return hits.firstNotNullOfOrNull { (rom, altKind) ->
             foreignFolder(rom.datName, platform)?.let { Hit(rom, altKind, it) }
         }
@@ -111,11 +113,12 @@ class Identifier(
     ): Identity {
         val inner = main?.name.takeIf { file.container != Container.RAW }
         val names = listOfNotNull(file.name, inner)
+        val owned = listOfNotNull(platform.dat) + platform.datAliases
         val game =
-            platform.dat?.let { dat ->
-                names.firstNotNullOfOrNull { dats.gameByName(dat, stem(it))?.name }
-                    ?: names.firstNotNullOfOrNull { dats.gameByTitle(dat, normalizeTitle(parseName(it).title)) }
-            }
+            owned.firstNotNullOfOrNull { dat -> names.firstNotNullOfOrNull { dats.gameByName(dat, stem(it))?.name } }
+                ?: owned.firstNotNullOfOrNull { dat ->
+                    names.firstNotNullOfOrNull { dats.gameByTitle(dat, normalizeTitle(parseName(it).title)) }
+                }
         return when {
             game != null -> Identity(MatchKind.NAME, game)
             file.entries.isEmpty() && file.error == null -> Identity(MatchKind.UNHASHED)

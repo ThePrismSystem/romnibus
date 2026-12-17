@@ -29,7 +29,7 @@ object Platforms {
 
     /** The folder a DAT's files belong in: the pool's home among the platforms using it, else the first by name. */
     fun forDat(datName: String): String? {
-        val users = all.values.filter { it.dat == datName }
+        val users = all.values.filter { it.ownsDat(datName) }
         return (users.firstOrNull { it.pool == it.folder } ?: users.minByOrNull { it.folder })?.folder
     }
 }
