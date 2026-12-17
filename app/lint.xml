@@ -5,7 +5,4 @@
     <issue id="AndroidGradlePluginVersion" severity="ignore" />
     <issue id="NewerVersionAvailable" severity="ignore" />
     <issue id="OldTargetApi" severity="ignore" />
-    <!-- The launcher icon comes from the Design milestone (bean romnibus-mzgh). Remove this
-         line when it lands. -->
-    <issue id="MissingApplicationIcon" severity="ignore" />
 </lint>
