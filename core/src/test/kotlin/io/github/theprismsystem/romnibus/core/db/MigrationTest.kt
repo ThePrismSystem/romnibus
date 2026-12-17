@@ -6,6 +6,8 @@ import io.github.theprismsystem.romnibus.core.dat.DatSource
 import io.github.theprismsystem.romnibus.core.dat.DatStore
 import io.github.theprismsystem.romnibus.core.dat.ImportResult
 import io.github.theprismsystem.romnibus.core.dat.importBytes
+import io.github.theprismsystem.romnibus.core.library.LibraryStore
+import io.github.theprismsystem.romnibus.core.storage.Ref
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
 import java.io.File
@@ -28,6 +30,17 @@ class MigrationTest {
                     store.importBytes(it.readBytes(), DatSource.DATA_PACK)
                 }
             assertEquals(13, (info as ImportResult.Imported).info.games)
+        }
+    }
+
+    @Test
+    fun aVersionOneDatabaseGainsTheLibraryTables() {
+        val copy = File("src/main/sqldelight/databases/1.db").copyTo(tmp.root.resolve("library.db"))
+        JdbcSqliteDriver("jdbc:sqlite:${copy.path}").use { driver ->
+            RomnibusDatabase.Schema.migrate(driver, 1, RomnibusDatabase.Schema.version)
+            val store = LibraryStore(openDatabase(driver), TestClock())
+            val root = store.roots.add(Ref("/roms"), "primary")
+            assertEquals(listOf(root), store.roots.all())
         }
     }
 }

@@ -9,4 +9,11 @@ fun openDatabase(driver: SqlDriver): RomnibusDatabase =
         jobAdapter = Job.Adapter(stateAdapter = EnumColumnAdapter()),
         stepAdapter = Step.Adapter(stateAdapter = EnumColumnAdapter()),
         datAdapter = Dat.Adapter(sourceAdapter = EnumColumnAdapter(), stateAdapter = EnumColumnAdapter()),
+        library_fileAdapter =
+            Library_file.Adapter(
+                kindAdapter = EnumColumnAdapter(),
+                containerAdapter = EnumColumnAdapter(),
+            ),
+        file_identityAdapter =
+            File_identity.Adapter(kindAdapter = EnumColumnAdapter(), misfile_reasonAdapter = EnumColumnAdapter()),
     )

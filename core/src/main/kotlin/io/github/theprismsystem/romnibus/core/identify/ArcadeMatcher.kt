@@ -6,22 +6,34 @@ import io.github.theprismsystem.romnibus.core.dat.DatStore
 import io.github.theprismsystem.romnibus.core.hash.EntryHash
 import io.github.theprismsystem.romnibus.core.hash.HashedFile
 import io.github.theprismsystem.romnibus.core.platform.ArcadeDatId
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
+@Serializable
 sealed interface SetStatus {
+    @Serializable
+    @SerialName("complete")
     data object Complete : SetStatus
 
     /** A split clone: its own ROMs are all there, and it runs once the parent's set is beside it. */
+    @Serializable
+    @SerialName("split_needs_parent")
     data object SplitNeedsParent : SetStatus
 
+    @Serializable
+    @SerialName("incomplete")
     data class Incomplete(
         val missing: Int,
     ) : SetStatus
 
     /** Matched by name only, with no hashes to check. */
+    @Serializable
+    @SerialName("unknown")
     data object Unknown : SetStatus
 }
 
 /** The arcade set a zip holds, and whether it's [misnamed] (its file name isn't the set name). */
+@Serializable
 data class ArcadeMatch(
     val set: String,
     val parent: String?,

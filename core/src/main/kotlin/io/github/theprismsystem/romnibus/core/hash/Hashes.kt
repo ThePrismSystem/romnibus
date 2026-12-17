@@ -1,9 +1,11 @@
 package io.github.theprismsystem.romnibus.core.hash
 
+import kotlinx.serialization.Serializable
 import java.security.MessageDigest
 import java.util.zip.CRC32
 
 /** CRC32, MD5 and SHA-1 as lowercase hex; the CRC32 always has 8 digits. */
+@Serializable
 data class Hashes(
     val crc32: String,
     val md5: String,
