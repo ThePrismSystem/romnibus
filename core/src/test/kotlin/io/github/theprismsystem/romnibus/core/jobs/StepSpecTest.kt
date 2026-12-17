@@ -31,6 +31,17 @@ class StepSpecTest {
     }
 
     @Test
+    fun scanStepsEncodeToTheirPinnedJson() {
+        val scan = ScanFolderStep(1, 2, Ref("/r"), "snes")
+        assertEquals(
+            """{"op":"scan_folder","scanId":1,"rootId":2,"root":"/r","folder":"snes"}""",
+            StepSpecs.encode(scan),
+        )
+        assertEquals("""{"op":"identify_library","scanId":1}""", StepSpecs.encode(IdentifyStep(1)))
+        listOf(scan, IdentifyStep(1)).forEach { assertEquals(it, StepSpecs.decode(StepSpecs.encode(it))) }
+    }
+
+    @Test
     fun renameDecodesFromItsPinnedJson() =
         assertEquals(
             RenameStep(Ref("/r"), "a", "b"),

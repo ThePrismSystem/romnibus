@@ -111,20 +111,30 @@ UPDATE library_scan SET identified_at = ? WHERE id = ?;
 identifiedScan:
 SELECT id FROM library_scan WHERE identified_at IS NOT NULL ORDER BY id DESC LIMIT 1;
 
--- Tracks whose sheet is about to be pruned become plain ROMs again.
-unlinkTracksOfUnseen:
+countSeen:
+SELECT count(*) FROM library_file WHERE root_id = ? AND folder = ? AND seen_scan = ?;
+
+-- Pruning: rows a scan didn't see in the folders it walked in full. Tracks of a pruned sheet become plain ROMs.
+unlinkTracksOfPruned:
 UPDATE library_file SET disc_id = NULL, kind = 'ROM'
-WHERE disc_id IN (SELECT id FROM library_file WHERE root_id = :rootId AND folder = :folder AND seen_scan != :scanId);
+WHERE disc_id IN (
+  SELECT f.id FROM library_file f JOIN folder_scan s ON s.root_id = f.root_id AND s.folder = f.folder
+  WHERE s.scan_id = :scanId AND s.complete = 1 AND f.seen_scan != :scanId
+);
 
-deleteUnseenIdentities:
+deletePrunedIdentities:
 DELETE FROM file_identity
-WHERE file_id IN (SELECT id FROM library_file WHERE root_id = :rootId AND folder = :folder AND seen_scan != :scanId);
+WHERE file_id IN (
+  SELECT f.id FROM library_file f JOIN folder_scan s ON s.root_id = f.root_id AND s.folder = f.folder
+  WHERE s.scan_id = :scanId AND s.complete = 1 AND f.seen_scan != :scanId
+);
 
-deleteUnseen:
-DELETE FROM library_file WHERE root_id = ? AND folder = ? AND seen_scan != ?;
-
-countIn:
-SELECT count(*) FROM library_file WHERE root_id = ? AND folder = ?;
+deletePruned:
+DELETE FROM library_file
+WHERE seen_scan != :scanId AND EXISTS (
+  SELECT 1 FROM folder_scan s
+  WHERE s.root_id = library_file.root_id AND s.folder = library_file.folder AND s.scan_id = :scanId AND s.complete = 1
+);
 
 recordFolderScan:
 INSERT OR REPLACE INTO folder_scan(root_id, folder, scan_id, files, complete, error) VALUES (?, ?, ?, ?, ?, ?);
@@ -158,6 +168,9 @@ WHERE id = ?;
 
 seen:
 UPDATE library_file SET seen_scan = ? WHERE id = ?;
+
+fail:
+UPDATE library_file SET error = ? WHERE id = ?;
 
 relocate:
 UPDATE library_file SET root_id = ?, folder = ?, platform = ?, rel_path = ?, ref = ?, seen_scan = ? WHERE id = ?;

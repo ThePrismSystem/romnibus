@@ -1,11 +1,13 @@
 package io.github.theprismsystem.romnibus.core.jobs
 
+import io.github.theprismsystem.romnibus.core.library.ScanSteps
 import io.github.theprismsystem.romnibus.core.pack.PackSteps
 
-/** Sends each step to the executor that runs its kind, so one job engine runs both. */
+/** Sends each step to the executor that runs its kind, so one job engine runs them all. */
 class RoutingSteps(
     private val files: FileSteps,
     private val packs: PackSteps,
+    private val scans: ScanSteps,
 ) : StepExecutor {
     override fun isDone(spec: StepSpec): Boolean = executorFor(spec).isDone(spec)
 
@@ -23,5 +25,6 @@ class RoutingSteps(
         when (spec) {
             is CopyStep, is RenameStep, is MoveStep, is DeleteStep -> files
             is DownloadStep, is ImportDatStep -> packs
+            is ScanFolderStep, is IdentifyStep -> scans
         }
 }

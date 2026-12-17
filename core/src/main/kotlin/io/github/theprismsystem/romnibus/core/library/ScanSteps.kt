@@ -1,0 +1,66 @@
+package io.github.theprismsystem.romnibus.core.library
+
+import io.github.theprismsystem.romnibus.core.hash.FileHasher
+import io.github.theprismsystem.romnibus.core.jobs.CopyStep
+import io.github.theprismsystem.romnibus.core.jobs.DeleteStep
+import io.github.theprismsystem.romnibus.core.jobs.DownloadStep
+import io.github.theprismsystem.romnibus.core.jobs.IdentifyStep
+import io.github.theprismsystem.romnibus.core.jobs.ImportDatStep
+import io.github.theprismsystem.romnibus.core.jobs.MoveStep
+import io.github.theprismsystem.romnibus.core.jobs.RenameStep
+import io.github.theprismsystem.romnibus.core.jobs.ScanFolderStep
+import io.github.theprismsystem.romnibus.core.jobs.StepContext
+import io.github.theprismsystem.romnibus.core.jobs.StepExecutor
+import io.github.theprismsystem.romnibus.core.jobs.StepSpec
+import io.github.theprismsystem.romnibus.core.platform.Platforms
+import io.github.theprismsystem.romnibus.core.storage.Storage
+
+/**
+ * Runs a scan's steps. A folder step is done once its folder records the step's scan; the scan's last step is done
+ * once the scan is marked identified. Scanning writes only the database, so there's nothing to clean up.
+ */
+class ScanSteps(
+    private val storage: Storage,
+    private val library: LibraryStore,
+    private val walker: LibraryWalker = LibraryWalker(storage),
+    private val hasher: FileHasher = FileHasher(storage),
+) : StepExecutor {
+    override fun isDone(spec: StepSpec): Boolean =
+        when (spec) {
+            is ScanFolderStep -> library.scans.folder(spec.rootId, spec.folder)?.scanId == spec.scanId
+            is IdentifyStep -> library.scans.identified() == spec.scanId
+            is CopyStep, is RenameStep, is MoveStep, is DeleteStep, is DownloadStep, is ImportDatStep -> refuse(spec)
+        }
+
+    override fun cleanUp(
+        context: StepContext,
+        spec: StepSpec,
+    ) = Unit
+
+    override suspend fun run(
+        context: StepContext,
+        spec: StepSpec,
+    ) {
+        when (spec) {
+            is ScanFolderStep -> scanFolder(spec)
+            is IdentifyStep -> {
+                library.scans.prune(spec.scanId)
+                library.scans.markIdentified(spec.scanId)
+            }
+            is CopyStep, is RenameStep, is MoveStep, is DeleteStep, is DownloadStep, is ImportDatStep -> refuse(spec)
+        }
+    }
+
+    // A folder whose name no longer maps to a platform holds nothing a scan looks for, so its rows go.
+    private suspend fun scanFolder(step: ScanFolderStep) {
+        val platform = Platforms.forFolder(step.folder)
+        if (platform == null) {
+            library.scans.finishFolder(step.rootId, step.folder, step.scanId, complete = true, error = null)
+        } else {
+            FolderScanner(storage, library, walker, hasher, ScanTarget(step, platform)).scan()
+        }
+    }
+
+    private fun refuse(spec: StepSpec): Nothing =
+        throw IllegalArgumentException("${spec::class.simpleName} isn't a scan step")
+}

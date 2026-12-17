@@ -338,6 +338,8 @@ class FileStepsTest {
                 listOf(
                     DownloadStep("https://x/a", 1, "ab", dir, "a"),
                     ImportDatStep(dir, "a", "ab", "A", DatSource.DATA_PACK),
+                    ScanFolderStep(1, 1, dir, "snes"),
+                    IdentifyStep(1),
                 )
             for (step in packSteps) {
                 assertFailsWith<IllegalArgumentException> { steps.isDone(step) }

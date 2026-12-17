@@ -118,13 +118,17 @@ class LibraryStoreTest {
     }
 
     @Test
-    fun finishingACompleteFolderPrunesOnlyItsUnseenRows() {
+    fun pruningDeletesOnlyUnseenRowsOfFoldersWalkedInFull() {
         val seen = store.files.save(record("snes", "seen.sfc"), 1)
         val gone = store.files.save(record("snes", "gone.sfc"), 1)
         val other = store.files.save(record("gba", "x.gba"), 1)
+        store.identities.set(seen, Identity(MatchKind.NAME))
         store.identities.set(gone, Identity(MatchKind.NAME))
         store.files.seen(seen, 2)
         store.scans.finishFolder(root.id, "snes", 2, complete = true, error = null)
+        assertEquals(3, store.files.all().size)
+        assertEquals(1, store.scans.seenIn(root.id, "snes", 2))
+        store.scans.prune(2)
         assertEquals(
             listOf(seen, other).sorted(),
             store.files
@@ -132,6 +136,7 @@ class LibraryStoreTest {
                 .map { it.id }
                 .sorted(),
         )
+        assertEquals(Identity(MatchKind.NAME), store.identities.get(seen))
         assertNull(store.identities.get(gone))
         assertEquals(FolderScan(2, 1, true, null), store.scans.folder(root.id, "snes"))
     }
@@ -140,8 +145,9 @@ class LibraryStoreTest {
     fun anIncompleteFolderPrunesNothing() {
         store.files.save(record("snes", "a.sfc"), 1)
         store.scans.finishFolder(root.id, "snes", 2, complete = false, error = "broken: denied")
+        store.scans.prune(2)
         assertEquals(1, store.files.all().size)
-        assertEquals(FolderScan(2, 1, false, "broken: denied"), store.scans.folder(root.id, "snes"))
+        assertEquals(FolderScan(2, 0, false, "broken: denied"), store.scans.folder(root.id, "snes"))
     }
 
     @Test
@@ -150,6 +156,7 @@ class LibraryStoreTest {
         store.files.save(record("snes", "a.sfc"), 1)
         store.files.save(record("snes", "b.sfc", rootId = sd.id), 1)
         store.scans.finishFolder(root.id, "snes", 2, complete = true, error = null)
+        store.scans.prune(2)
         assertEquals(listOf("b.sfc"), store.files.all().map { it.relPath })
         assertEquals(listOf("snes"), store.scans.folders(sd.id))
         assertEquals(emptyList(), store.files.inFolder(root.id, "snes"))
@@ -277,6 +284,7 @@ class LibraryStoreTest {
         assertEquals(sheet, store.files.at(root.id, "psx", "g1.bin")?.discId)
         store.files.seen(track, 2)
         store.scans.finishFolder(root.id, "psx", 2, complete = true, error = null)
+        store.scans.prune(2)
         val unlinked = assertNotNull(store.files.at(root.id, "psx", "g1.bin"))
         assertNull(unlinked.discId)
         assertEquals(FileKind.ROM, unlinked.kind)
