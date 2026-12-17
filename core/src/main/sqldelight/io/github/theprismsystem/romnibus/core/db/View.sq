@@ -1,0 +1,12 @@
+-- The library view's saved state, one row of JSON.
+CREATE TABLE view_state (
+  id INTEGER NOT NULL PRIMARY KEY CHECK (id = 0),
+  json TEXT NOT NULL
+);
+
+viewState:
+SELECT json FROM view_state WHERE id = 0;
+
+-- Android 10's SQLite has no UPSERT.
+saveViewState:
+INSERT OR REPLACE INTO view_state (id, json) VALUES (0, ?);
