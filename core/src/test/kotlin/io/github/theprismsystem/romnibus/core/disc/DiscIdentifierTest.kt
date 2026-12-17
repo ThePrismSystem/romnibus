@@ -109,6 +109,7 @@ class DiscIdentifierTest {
         importRedump(
             game(
                 "Twin (Japan)",
+                """rom ( name "Twin (Japan).cue" size 300 crc 0000c0e6 )""",
                 rom("Twin (Japan) (Track 1).bin", tracks[0]),
                 rom("Twin (Japan) (Track 2).bin", tracks[1]),
                 rom("Twin (Japan) (Track 3).bin", tracks[1]),
@@ -123,6 +124,21 @@ class DiscIdentifierTest {
             DiscMatch("Twin (Japan)", complete = true, unmatchedTracks = emptyList()),
             discs.identify(all, PSX),
         )
+    }
+
+    @Test
+    fun aDatListingOnlyTheDataTrackCannotTellCompleteness() {
+        // libretro's Redump DATs list each disc's data track and nothing else, no sheet and no audio tracks.
+        importRedump(
+            game("Game (USA)", rom("Game (USA) (Track 1).bin", tracks[0])),
+            game("Other (Europe)", rom("Other (Europe).bin", otherTrack1)),
+        )
+        assertEquals(
+            DiscMatch("Game (USA)", complete = null, unmatchedTracks = emptyList()),
+            discs.identify(dumped(0, 1, 2), PSX),
+        )
+        val stray = discs.identify(dumped(0, 1, 2) + track("Stray.bin", otherTrack1), PSX)
+        assertEquals(DiscMatch("Game (USA)", complete = null, unmatchedTracks = listOf("Stray.bin")), stray)
     }
 
     @Test
