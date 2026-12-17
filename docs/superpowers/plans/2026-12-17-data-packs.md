@@ -35,7 +35,7 @@ Each task has a task bean (named in the task) under the feature it builds, with 
 ## Review Focus
 
 1. The app is killed while it imports a MAME-sized DAT (about 300,000 ROMs). On restart the import picks up after the last committed chunk instead of starting over, lookups keep answering from the previous version until the new one swaps in, and no single transaction holds the write lock for more than one chunk. Tests: `DatStoreTest.aKilledImportResumesWhereItStopped`, `DatStoreTest.lookupsSeeThePreviousVersionUntilTheSwap` (Task 3), `DataPackKillRestartTest.everyKillPointRecovers` (Task 7).
-2. A user imported the official No-Intro or Redump DAT that a pack DAT shares a name with. Installing or updating the pack never replaces it, and once the user removes it, the next update installs the pack's. Tests: `DatStoreTest.aDataPackDatNeverReplacesAnImportedOne` (Task 3), `DataPacksTest.aDatTheUserImportedIsNotPending` and `DataPacksTest.aRemovedImportedDatIsPendingAgain` (Task 4).
+2. A user imported the official No-Intro or Redump DAT for a platform, under the pack DAT's name or under an official name that differs from libretro's. Installing or updating the pack never replaces it or adds a second DAT beside it, identification uses it, and once the user removes it the next update installs the pack's. Tests: `DatStoreTest.aDataPackDatNeverReplacesAnImportedOne` (Task 3), `IdentifierTest.anOfficialDatIsThePlatformsOwn` (Task 2), `DataPacksTest.aDatTheUserImportedIsNotPending`, `DataPacksTest.anOfficialDatUnderItsOwnNameKeepsThePackDatOut` and `DataPacksTest.aRemovedImportedDatIsPendingAgain` (Task 4).
 3. A download that stops halfway, a corrupted asset, or an asset that doesn't match the manifest. The step fails, nothing is imported, the partial file is removed, and running the job again starts clean. Tests: `PackStepsTest.aDownloadWithTheWrongHashFails`, `PackStepsTest.aShortDownloadFails`, `PackStepsTest.anInterruptedDownloadIsCleanedUp` (Task 7).
 4. No network, GitHub's rate limit used up (60 requests an hour without a token), no data release yet, or a manifest newer than the app understands. Each is a typed error the UI can explain, and nothing in the database changes. Tests: `DataPackSourceTest.aRateLimitIsReported`, `DataPackSourceTest.noDataReleaseGivesNull`, `DataPackSourceTest.anUnreachableServerIsAnError` (Task 7), `DataPacksTest.aNewerFormatIsRefused` (Task 4).
 5. Library folders named in another case (`SNES`), by RomM slug (`ngc`), or by an ES-DE regional folder (`snesna`). Each finds the right platform, and the RomM layout gives the RomM slug. Tests: `PlatformsTest.forFolderIgnoresCase`, `PlatformsTest.forFolderReadsRommSlugs`, `PlatformsTest.rommLayoutUsesRommSlugs` (Task 1).
@@ -77,31 +77,38 @@ Every system in ES-DE's Android list gets an entry, in the list's order, with `n
 - [ ] **Step 4: Run** `./gradlew -q :core:test`. Expected: PASS, including every identification test that reads the map.
 - [ ] **Step 5: Commit** `feat(core): map every ES-DE Android system with RomM slugs`.
 
-### Task 2: Provider ids and DATs for the new systems
+### Task 2: Provider ids, DATs and official DAT names
 
 Bean: `romnibus-kz24`, narrowed to these items; its frontend folder names and emulator formats move to a new feature bean under the Next tier milestone `romnibus-bec3`, "Frontend folder profiles and emulator formats".
 
 **Files:**
 
-- Modify: `core/src/main/resources/platforms.json`
+- Modify: `core/src/main/resources/platforms.json`, `K/platform/PlatformMap.kt`, `K/platform/Platforms.kt`, `K/identify/Identifier.kt`
 - Create: `core/src/test/resources/libretro-dats.txt`
-- Test: `T/platform/PlatformsTest.kt`
+- Test: `T/platform/PlatformsTest.kt`, `T/identify/IdentifierTest.kt`
 
 **Interfaces:**
 
 - Consumes: Task 1's map.
-- Produces: `igdb_platform`, `ra_console`, `ss_system`, `launchbox`, `dat` and `retool` for every system the sources cover, so Task 5 knows which DATs to pack.
+- Produces:
+  - `igdb_platform`, `ra_console`, `ss_system`, `launchbox`, `dat` and `retool` for every system the sources cover, so Task 5 knows which DATs to pack.
+  - `PlatformMap.datAliases: List<String>` (`@SerialName("dat_aliases")`): the official No-Intro or Redump header names of the platform's DAT where they differ from libretro's `dat`. `fun PlatformMap.ownsDat(name: String): Boolean` is true for `dat` and each alias.
+  - `Platforms.forDat(name)` reads aliases too. `Identifier` treats a hit in any DAT the platform owns as its own, and the name fallback tries `dat` and then each alias.
 
-Sources: IGDB and RetroAchievements ids from RomM's `backend/adapters/services/igdb.py` and `backend/handler/metadata/ra_handler.py` by RomM slug; ScreenScraper ids from ES-DE's `es-app/src/scrapers/ScreenScraper.cpp` table by ES-DE platform; LaunchBox names from RomM's LaunchBox platform table; `dat` from the header names of libretro-database's `metadat/no-intro` and `metadat/redump` DATs; `retool` from retool-clonelists-metadata's `clonelists/`. Where a source disagrees with one of the 51 existing values, keep the existing value, which was checked against the provider's API, and note the disagreement in `_sources`. A system the sources don't cover keeps the field unset. `libretro-dats.txt` lists the header names found in those two libretro folders, after a `#` line with the commit.
+Sources: IGDB and RetroAchievements ids from RomM's `backend/adapters/services/igdb.py` and `backend/handler/metadata/ra_handler.py` by RomM slug; ScreenScraper ids from ES-DE's `es-app/src/scrapers/ScreenScraper.cpp` table by ES-DE platform; LaunchBox names from RomM's LaunchBox platform table; `dat` from the header names of libretro-database's `metadat/no-intro` and `metadat/redump` DATs; `retool` from retool-clonelists-metadata's `clonelists/`. Where a source disagrees with one of the 51 existing values, keep the existing value, which was checked against the provider's API, and note the disagreement in `_sources`. A system the sources don't cover keeps the field unset. Official names come from Retool's clone list names, which follow the official DATs: for No-Intro, `tg16` and `pcengine` add `NEC - PC Engine - TurboGrafx-16`, `atari2600` `Atari - Atari 2600`, `atari7800` `Atari - Atari 7800`, `atarilynx` `Atari - Atari Lynx`, `ngp` `SNK - NeoGeo Pocket` and `ngpc` `SNK - NeoGeo Pocket Color`; for Redump, `segacd`, `megacd` and `megacdjp` add `Sega - Mega CD & Sega CD`, `pcenginecd` (and `tg-cd`) `NEC - PC Engine CD & TurboGrafx CD`, and `3do` `Panasonic - 3DO Interactive Multiplayer`, and disc platforms take their Redump clone list as `retool`. Without the aliases, an official DAT a user imports for these platforms is never used, because no platform owns its name. `libretro-dats.txt` lists the header names found in those two libretro folders, after a `#` line with the commit.
 
 - [ ] **Step 1: Write the failing tests:**
   - `everyDatIsALibretroDatOrKnownOfficialOnly`: every `dat` is in `libretro-dats.txt` or in a set in the test of names only official No-Intro or Redump packs carry (start it empty; add a name only with a comment saying where its DAT comes from).
   - `aDatBelongsToOnePool`: two platforms with the same `dat` are in the same pool.
   - `newSystemsHaveTheirIds`: spot checks taken from the sources while filling, at least `pokemini`, `wonderswan`, `pcfx`, `3do` and `naomi` (their ids, and `dat` where libretro has one).
-- [ ] **Step 2: Run** `./gradlew -q :core:test --tests '*PlatformsTest'`. Expected: `newSystemsHaveTheirIds` fails on unset ids.
-- [ ] **Step 3: Fill the fields** in `platforms.json` and `_sources`.
+  - `forDatReadsOfficialNames`: `forDat("NEC - PC Engine - TurboGrafx-16")` is the pool home of `pcengine`, and `forDat("Sega - Mega CD & Sega CD")` is `segacd`'s.
+  - `aliasesDifferFromTheDat`: no alias equals its platform's `dat`, and no alias is another pool's `dat` or alias.
+  - `IdentifierTest.anOfficialDatIsThePlatformsOwn`: a DAT named `NEC - PC Engine - TurboGrafx-16` holding a ROM's CRC gives HASH with no misfile for that ROM in `pcengine`.
+  - `IdentifierTest.theNameFallbackReadsAnOfficialDat`: with only the official 3DO DAT imported, a CHD named like one of its games gives NAME.
+- [ ] **Step 2: Run** `./gradlew -q :core:test --tests '*PlatformsTest' --tests '*IdentifierTest'`. Expected: compile failure on `datAliases`.
+- [ ] **Step 3: Add `datAliases` and `ownsDat`, use them in `forDat` and `Identifier`, and fill the fields** in `platforms.json` and `_sources`.
 - [ ] **Step 4: Run** `./gradlew -q :core:test`. Expected: PASS.
-- [ ] **Step 5: Commit** `feat(core): add provider ids and DATs for every mapped system`.
+- [ ] **Step 5: Commit** `feat(core): add provider ids, DATs and official DAT names`.
 
 ### Task 3: Staged, resumable DAT imports
 
@@ -152,7 +159,7 @@ Bean: new task under `romnibus-1owa`, "Data pack manifest".
 
 **Interfaces:**
 
-- Consumes: `DatInfo` with `sha256` and `source` (Task 3), `Platforms.all` (Task 1).
+- Consumes: `DatInfo` with `sha256` and `source` (Task 3), `Platforms.all` (Task 1), `PlatformMap.ownsDat` (Task 2).
 - Produces:
   - `@Serializable data class DataPackManifest(val format: Int, val version: String, val sources: List<PackSource>, val files: List<PackFile>)`
   - `@Serializable data class PackSource(val id: String, val url: String, val commit: String, val license: String)`
@@ -161,7 +168,7 @@ Bean: new task under `romnibus-1owa`, "Data pack manifest".
   - `open class DataPackException(message: String, cause: Throwable? = null) : IOException`, `class UnsupportedPackFormatException(val format: Int) : DataPackException`.
   - `ArcadeDatId.datName: String`: `FBNEO_ARCADE` "FinalBurn Neo - Arcade Games", `MAME_CURRENT` "MAME", `MAME_2003_PLUS` "MAME 2003-Plus", `MAME_2010` "MAME 2010", `MAME_2016` "MAME 2016". `MAME` is what a user's own `mame -listxml` imports as; libretro has no current MAME DAT with the ROMs inside each set.
 
-`parse` ignores unknown keys, so a newer pack that only adds fields still reads, and throws `UnsupportedPackFormatException` when `format > FORMAT`; malformed JSON throws `DataPackException`. `encode` writes pretty JSON in declaration order. `pending` keeps the files of kind `dat` that a folder in `folders` wants (a platform whose `dat` is the file's `name`, or an arcade platform whose `arcadeDats` include an id whose `datName` is it), that aren't installed (no active DAT with that name and `sha256 == contentSha256`), and whose name no active `IMPORTED` DAT holds; in manifest order.
+`parse` ignores unknown keys, so a newer pack that only adds fields still reads, and throws `UnsupportedPackFormatException` when `format > FORMAT`; malformed JSON throws `DataPackException`. `encode` writes pretty JSON in declaration order. `pending` keeps the files of kind `dat` that a folder in `folders` wants (a platform whose `dat` is the file's `name`, or an arcade platform whose `arcadeDats` include an id whose `datName` is it), that aren't installed (no active DAT with that name and `sha256 == contentSha256`), and for which no active `IMPORTED` DAT holds the file's name or another name of a platform that owns it, so an official DAT the user imported stays the only one for its platform; in manifest order.
 
 - [ ] **Step 1: Write the failing tests** in `DataPacksTest`:
   - `aManifestRoundTrips`: `parse(encode(m)) == m`.
@@ -174,6 +181,7 @@ Bean: new task under `romnibus-1owa`, "Data pack manifest".
   - `aChangedFileIsPending`: same name, different SHA-256.
   - `aDatTheUserImportedIsNotPending`: an active `IMPORTED` DAT with that name.
   - `aRemovedImportedDatIsPendingAgain`: no DAT of that name installed.
+  - `anOfficialDatUnderItsOwnNameKeepsThePackDatOut`: an active `IMPORTED` DAT named `NEC - PC Engine - TurboGrafx-16` keeps the pack's `NEC - PC Engine - TurboGrafx 16` from being pending for `pcengine`.
   - `otherKindsAreSkipped`: a file of kind `clone_list` is never pending.
 - [ ] **Step 2: Run** `./gradlew -q :core:test --tests '*DataPacksTest'`. Expected: compile failure.
 - [ ] **Step 3: Implement** `DataPackManifest.kt`, `DataPacks.kt` and `ArcadeDatId.datName`.
