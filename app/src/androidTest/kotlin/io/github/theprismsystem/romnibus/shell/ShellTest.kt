@@ -229,6 +229,8 @@ class ShellTest {
         awaitPlaced(table = Display.DEFAULT_DISPLAY, panels = small)
         await("the rows") { app.libraryView.screen.value.rows.size > 2 }
         val main = activities<MainActivity>().single()
+        // The keys act where the window last given focus is, which is the table once the panel screen hands it back.
+        await("the table to have the keys") { main.hasWindowFocus() }
         val first =
             app.libraryView.screen.value.rows[0]
                 .fileId
