@@ -1,0 +1,100 @@
+import io.github.theprismsystem.romnibus.core.dat.DatSource;
+import kotlin.Boolean;
+
+-- One row per DAT, by its header name; importing a DAT of the same name replaces it. Deletes go
+-- children first (roms, games, dat), so nothing relies on foreign key cascades.
+CREATE TABLE dat (
+  id INTEGER NOT NULL PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE,
+  version TEXT,
+  source TEXT AS DatSource NOT NULL,
+  imported_at INTEGER NOT NULL
+);
+
+CREATE TABLE dat_game (
+  id INTEGER NOT NULL PRIMARY KEY,
+  dat_id INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  title_key TEXT NOT NULL,
+  description TEXT,
+  cloneof TEXT,
+  romof TEXT,
+  is_bios INTEGER AS Boolean NOT NULL,
+  is_device INTEGER AS Boolean NOT NULL,
+  year TEXT,
+  manufacturer TEXT,
+  region TEXT
+);
+
+CREATE INDEX dat_game_by_name ON dat_game(dat_id, name COLLATE NOCASE);
+
+CREATE INDEX dat_game_by_title ON dat_game(dat_id, title_key);
+
+CREATE TABLE dat_rom (
+  id INTEGER NOT NULL PRIMARY KEY,
+  game_id INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  crc32 TEXT,
+  md5 TEXT,
+  sha1 TEXT,
+  merge TEXT
+);
+
+CREATE INDEX dat_rom_by_sha1 ON dat_rom(sha1);
+
+CREATE INDEX dat_rom_by_md5 ON dat_rom(md5);
+
+CREATE INDEX dat_rom_by_crc ON dat_rom(crc32, size);
+
+CREATE INDEX dat_rom_by_game ON dat_rom(game_id);
+
+
+insertDat:
+INSERT INTO dat(name, version, source, imported_at) VALUES (?, ?, ?, ?);
+
+insertGame:
+INSERT INTO dat_game(dat_id, name, title_key, description, cloneof, romof, is_bios, is_device, year, manufacturer, region)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+insertRom:
+INSERT INTO dat_rom(game_id, name, size, crc32, md5, sha1, merge) VALUES (?, ?, ?, ?, ?, ?, ?);
+
+lastInsertRowId:
+SELECT last_insert_rowid();
+
+datId:
+SELECT id FROM dat WHERE name = ?;
+
+deleteRomsOf:
+DELETE FROM dat_rom WHERE game_id IN (SELECT id FROM dat_game WHERE dat_id = ?);
+
+deleteGamesOf:
+DELETE FROM dat_game WHERE dat_id = ?;
+
+deleteDat:
+DELETE FROM dat WHERE id = ?;
+
+dats:
+SELECT dat.name, dat.version, dat.source, dat.imported_at,
+  (SELECT count(*) FROM dat_game WHERE dat_game.dat_id = dat.id) AS games
+FROM dat ORDER BY dat.id;
+
+romsBySha1:
+SELECT dat.name AS dat_name, dat_game.id AS game_id, dat_game.name AS game_name, dat_rom.name AS rom_name
+FROM dat_rom JOIN dat_game ON dat_game.id = dat_rom.game_id JOIN dat ON dat.id = dat_game.dat_id
+WHERE dat_rom.sha1 = ? ORDER BY dat.id, dat_game.id, dat_rom.id;
+
+romsByMd5:
+SELECT dat.name AS dat_name, dat_game.id AS game_id, dat_game.name AS game_name, dat_rom.name AS rom_name
+FROM dat_rom JOIN dat_game ON dat_game.id = dat_rom.game_id JOIN dat ON dat.id = dat_game.dat_id
+WHERE dat_rom.md5 = ? ORDER BY dat.id, dat_game.id, dat_rom.id;
+
+romsByCrc:
+SELECT dat.name AS dat_name, dat_game.id AS game_id, dat_game.name AS game_name, dat_rom.name AS rom_name
+FROM dat_rom JOIN dat_game ON dat_game.id = dat_rom.game_id JOIN dat ON dat.id = dat_game.dat_id
+WHERE dat_rom.crc32 = ? AND dat_rom.size = ? ORDER BY dat.id, dat_game.id, dat_rom.id;
+
+gameByTitle:
+SELECT dat_game.name FROM dat_game JOIN dat ON dat.id = dat_game.dat_id
+WHERE dat.name = ? AND dat_game.title_key = ? ORDER BY dat_game.id LIMIT 1;

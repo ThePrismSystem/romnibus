@@ -1,0 +1,31 @@
+package io.github.theprismsystem.romnibus.core.db
+
+import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import io.github.theprismsystem.romnibus.core.TestClock
+import io.github.theprismsystem.romnibus.core.dat.DatSource
+import io.github.theprismsystem.romnibus.core.dat.DatStore
+import org.junit.Rule
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class MigrationTest {
+    @get:Rule
+    val tmp = TemporaryFolder()
+
+    @Test
+    fun aVersionOneDatabaseGainsTheDatTables() {
+        val copy = File("src/main/sqldelight/databases/1.db").copyTo(tmp.root.resolve("journal.db"))
+        // A plain driver, so nothing is created: the migration alone has to add the tables.
+        JdbcSqliteDriver("jdbc:sqlite:${copy.path}").use { driver ->
+            RomnibusDatabase.Schema.migrate(driver, 1, RomnibusDatabase.Schema.version)
+            val store = DatStore(openDatabase(driver), TestClock())
+            val info =
+                checkNotNull(javaClass.getResourceAsStream("/dat/snes_small.dat")).use {
+                    store.import(it, DatSource.DATA_PACK)
+                }
+            assertEquals(13, info.games)
+        }
+    }
+}
