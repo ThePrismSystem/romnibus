@@ -33,6 +33,13 @@ ktlint {
     }
 }
 
+ktlint {
+    filter {
+        // SQLDelight's generated code isn't ours to format.
+        exclude { it.file.path.contains("/build/generated/") }
+    }
+}
+
 detekt {
     buildUponDefaultConfig = true
     config.setFrom(rootProject.file("config/detekt.yml"))

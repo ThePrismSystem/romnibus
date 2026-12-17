@@ -90,21 +90,27 @@ class Journal(
         index: Int,
     ) = queries.setStepState(StepState.DONE, null, id.value, index.toLong())
 
-    fun failStep(
+    /** Records the step's failure and fails its job in one transaction. */
+    fun failJob(
         id: JobId,
         index: Int,
         error: String,
-    ) = queries.setStepState(StepState.FAILED, error, id.value, index.toLong())
+    ) = db.transaction {
+        queries.setStepState(StepState.FAILED, error, id.value, index.toLong())
+        queries.moveJob(JobState.FAILED, clock.millis(), id.value, listOf(JobState.RUNNING, JobState.PAUSED))
+    }
 
     fun resetStep(
         id: JobId,
         index: Int,
     ) = queries.setStepState(StepState.PLANNED, null, id.value, index.toLong())
 
-    fun setJobState(
+    /** Moves the job to [state] if it's in one of [from]. Returns false, changing nothing, if it isn't. */
+    fun moveJob(
         id: JobId,
+        from: Set<JobState>,
         state: JobState,
-    ) = queries.setJobState(state, clock.millis(), id.value)
+    ): Boolean = queries.moveJob(state, clock.millis(), id.value, from).value == 1L
 }
 
 private fun Job.toRecord() =

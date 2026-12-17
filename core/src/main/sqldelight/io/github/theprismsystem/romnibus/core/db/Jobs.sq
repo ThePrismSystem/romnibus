@@ -37,8 +37,9 @@ SELECT * FROM job WHERE state IN ? ORDER BY created_at, rowid;
 stepsOf:
 SELECT * FROM step WHERE job_id = ? ORDER BY idx;
 
-setJobState:
-UPDATE job SET state = ?, updated_at = ? WHERE id = ?;
+-- Conditional, so the engine can't overwrite a pause or a failure recorded in the meantime.
+moveJob:
+UPDATE job SET state = :state, updated_at = :updatedAt WHERE id = :id AND state IN :fromStates;
 
 startStep:
 UPDATE step SET state = ?, attempts = attempts + 1, error = NULL WHERE job_id = ? AND idx = ?;
