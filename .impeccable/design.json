@@ -1,0 +1,610 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-17T07:17:18+00:00",
+  "title": "Design System: Romnibus",
+  "extensions": {
+    "colorMeta": {
+      "ink": {
+        "role": "primary",
+        "displayName": "Press Ink",
+        "canonical": "#111111",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "paper": {
+        "role": "primary",
+        "displayName": "Timetable Paper",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "highlighter": {
+        "role": "secondary",
+        "displayName": "Highlighter Yellow",
+        "canonical": "#ffe14a",
+        "tonalRamp": [
+          "#150900",
+          "#332300",
+          "#553f00",
+          "#7a5f00",
+          "#9c8100",
+          "#bba537",
+          "#dbca78",
+          "#fdf0b1"
+        ]
+      },
+      "highlighter-pale": {
+        "role": "secondary",
+        "displayName": "Pale Highlighter",
+        "canonical": "#fff5bf",
+        "tonalRamp": [
+          "#0f0b00",
+          "#2b2509",
+          "#49421e",
+          "#6a6235",
+          "#8c8355",
+          "#ada67f",
+          "#d0caa9",
+          "#f4efd6"
+        ]
+      },
+      "highlighter-edge": {
+        "role": "secondary",
+        "displayName": "Highlighter Edge",
+        "canonical": "#e0c235",
+        "tonalRamp": [
+          "#150900",
+          "#332300",
+          "#553f00",
+          "#795e00",
+          "#9b8000",
+          "#bba543",
+          "#dbca7e",
+          "#fdefb6"
+        ]
+      },
+      "connection-remark": {
+        "role": "secondary",
+        "displayName": "Connection Remark",
+        "canonical": "#3d3a26",
+        "tonalRamp": [
+          "#0d0b05",
+          "#27251a",
+          "#454333",
+          "#65624e",
+          "#86836e",
+          "#a8a694",
+          "#cccabb",
+          "#f1efe3"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Rule Grey",
+        "canonical": "#d9d9d6",
+        "tonalRamp": [
+          "#0b0b0a",
+          "#252524",
+          "#424240",
+          "#61615f",
+          "#828280",
+          "#a5a5a3",
+          "#c9c9c7",
+          "#eeeeed"
+        ]
+      },
+      "ink-secondary": {
+        "role": "neutral",
+        "displayName": "Secondary Ink",
+        "canonical": "#4a4a4a",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "ink-header": {
+        "role": "neutral",
+        "displayName": "Header Ink",
+        "canonical": "#3b3b3b",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "ink-muted": {
+        "role": "neutral",
+        "displayName": "Muted Ink",
+        "canonical": "#6b6b6b",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "track": {
+        "role": "neutral",
+        "displayName": "Track Grey",
+        "canonical": "#e4e4e0",
+        "tonalRamp": [
+          "#0b0b0a",
+          "#252523",
+          "#424240",
+          "#61615e",
+          "#82827f",
+          "#a5a5a2",
+          "#c9c9c7",
+          "#eeeeec"
+        ]
+      },
+      "band": {
+        "role": "neutral",
+        "displayName": "Shell Band",
+        "canonical": "#111111",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "band-secondary": {
+        "role": "neutral",
+        "displayName": "Band Secondary",
+        "canonical": "#c9c9c9",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "band-keycap": {
+        "role": "neutral",
+        "displayName": "Keycap Outline",
+        "canonical": "#8a8a8a",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "line-handheld-teal": {
+        "role": "tertiary",
+        "displayName": "Handheld Line Teal",
+        "canonical": "#077777",
+        "tonalRamp": [
+          "#001011",
+          "#002d2d",
+          "#004d4d",
+          "#106f6f",
+          "#3e9191",
+          "#70b3b2",
+          "#9fd5d4",
+          "#cff8f7"
+        ]
+      },
+      "line-nintendo-red": {
+        "role": "tertiary",
+        "displayName": "Nintendo Line Red",
+        "canonical": "#c8102e",
+        "tonalRamp": [
+          "#290000",
+          "#540002",
+          "#830014",
+          "#b50e29",
+          "#de424a",
+          "#fa7675",
+          "#ffa5a2",
+          "#ffd4cf"
+        ]
+      },
+      "line-sega-blue": {
+        "role": "tertiary",
+        "displayName": "Sega Line Blue",
+        "canonical": "#1f5fbf",
+        "tonalRamp": [
+          "#00062c",
+          "#002156",
+          "#0f3e84",
+          "#245eb6",
+          "#4681dc",
+          "#73a6f5",
+          "#a0cbff",
+          "#cef1ff"
+        ]
+      },
+      "line-playstation-violet": {
+        "role": "tertiary",
+        "displayName": "PlayStation Line Violet",
+        "canonical": "#6b4fbb",
+        "tonalRamp": [
+          "#0e0129",
+          "#281652",
+          "#45307f",
+          "#654cae",
+          "#856ed4",
+          "#a696ee",
+          "#cabdff",
+          "#eee6ff"
+        ]
+      },
+      "night-ground": {
+        "role": "neutral",
+        "displayName": "Night Ground",
+        "canonical": "#161616",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "night-ink": {
+        "role": "neutral",
+        "displayName": "Night Ink",
+        "canonical": "#ecebe8",
+        "tonalRamp": [
+          "#0b0b0a",
+          "#252524",
+          "#424240",
+          "#62615f",
+          "#838280",
+          "#a6a5a3",
+          "#cac9c7",
+          "#efeeed"
+        ]
+      },
+      "night-secondary": {
+        "role": "neutral",
+        "displayName": "Night Secondary",
+        "canonical": "#b5b3ae",
+        "tonalRamp": [
+          "#0c0b09",
+          "#262522",
+          "#43423f",
+          "#63615d",
+          "#84827e",
+          "#a6a5a1",
+          "#cac9c6",
+          "#efeeec"
+        ]
+      },
+      "night-rule": {
+        "role": "neutral",
+        "displayName": "Night Rule",
+        "canonical": "#333333",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "night-band": {
+        "role": "neutral",
+        "displayName": "Night Band",
+        "canonical": "#000000",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "night-band-edge": {
+        "role": "neutral",
+        "displayName": "Night Band Edge",
+        "canonical": "#3a3a3a",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "night-connection": {
+        "role": "neutral",
+        "displayName": "Night Connection",
+        "canonical": "#202020",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "night-connection-remark": {
+        "role": "neutral",
+        "displayName": "Night Connection Remark",
+        "canonical": "#f2e6a6",
+        "tonalRamp": [
+          "#100b00",
+          "#2c2502",
+          "#4b4214",
+          "#6c622a",
+          "#8e834b",
+          "#afa677",
+          "#d1caa3",
+          "#f5f0d1"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "band-title": {
+        "displayName": "Band title",
+        "purpose": "Platform or screen name in the top band."
+      },
+      "screen-title": {
+        "displayName": "Screen title",
+        "purpose": "Panel heading on the bottom screen, such as the game name in Details."
+      },
+      "tab": {
+        "displayName": "Tab",
+        "purpose": "Panel tabs in the bottom band; labels on flow-ending primary buttons."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Explanations and table cells."
+      },
+      "keeper": {
+        "displayName": "Keeper",
+        "purpose": "A keeper's name in the table, and button labels. The focused keeper goes to 800."
+      },
+      "connection": {
+        "displayName": "Connection",
+        "purpose": "Indented copies under an opened keeper."
+      },
+      "secondary": {
+        "displayName": "Secondary",
+        "purpose": "Fate key counts, captions, hint bar labels."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Column and group headers, keycaps, the letter index. The floor for any text."
+      }
+    },
+    "shadows": [
+      {
+        "name": "current-badge-ring",
+        "value": "0 0 0 2px #111, 0 0 0 4px #fff",
+        "purpose": "Double ring on the selected platform badge in the black band. The only ring; there are no drop shadows."
+      }
+    ],
+    "motion": [
+      {
+        "name": "group-unfold",
+        "value": "duration not yet set; instant with Remove animations",
+        "purpose": "Opening a game unfolds its connections under the keeper."
+      },
+      {
+        "name": "highlighter-move",
+        "value": "duration not yet set; instant with Remove animations",
+        "purpose": "The highlighter moves to the focused line. Nothing else animates."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "thor-top",
+        "value": "960x540dp"
+      },
+      {
+        "name": "thor-bottom",
+        "value": "620x540dp"
+      },
+      {
+        "name": "single-screen",
+        "value": "960x540dp"
+      },
+      {
+        "name": "font-scale-130",
+        "value": "1.3"
+      },
+      {
+        "name": "font-scale-200",
+        "value": "2.0"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Ink action button, 48dp. Focus takes the highlighter.",
+      "html": "<button class=\"ds-btn-primary\">Convert 212 discs</button>",
+      "css": ".ds-btn-primary{font-family:Archivo,Roboto,sans-serif;font-stretch:85%;font-variant-numeric:tabular-nums;height:48px;padding:0 16px;border:2px solid #111;border-radius:6px;background:#111;color:#fff;font-size:14px;font-weight:700;cursor:pointer}.ds-btn-primary:hover,.ds-btn-primary:focus-visible{outline:none;background:#ffe14a;color:#111;font-weight:800}.ds-btn-primary:active{background:#e0c235;color:#111}"
+    },
+    {
+      "name": "Outlined Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Secondary or destructive action; the label says what can't be undone.",
+      "html": "<button class=\"ds-btn-outline\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 14 14\" aria-hidden=\"true\"><path d=\"M2.5 2.5 11.5 11.5M11.5 2.5 2.5 11.5\" stroke=\"currentColor\" stroke-width=\"2.4\"/></svg>Empty this batch</button>",
+      "css": ".ds-btn-outline{font-family:Archivo,Roboto,sans-serif;font-stretch:85%;font-variant-numeric:tabular-nums;height:48px;padding:0 16px;border:2px solid #111;border-radius:6px;background:#fff;color:#111;font-size:14px;font-weight:700;display:inline-flex;align-items:center;gap:8px;cursor:pointer}.ds-btn-outline:hover,.ds-btn-outline:focus-visible{outline:none;background:#ffe14a;font-weight:800}"
+    },
+    {
+      "name": "Facet Chip",
+      "kind": "chip",
+      "refersTo": "chip-facet",
+      "description": "32dp chip in a 48dp target; selected is ink, focused is highlighter.",
+      "html": "<div class=\"ds-chips\"><button class=\"ds-chip ds-chip-on\" aria-pressed=\"true\">USA <span>512</span></button><button class=\"ds-chip\" aria-pressed=\"false\">Japan <span>604</span></button></div>",
+      "css": ".ds-chips{display:flex;gap:6px}.ds-chip{font-family:Archivo,Roboto,sans-serif;font-stretch:85%;font-variant-numeric:tabular-nums;height:32px;margin:8px 0;padding:0 10px;border:1px solid #111;border-radius:5px;background:#fff;color:#111;font-size:14px;font-weight:600;cursor:pointer}.ds-chip span{font-size:12px;font-weight:500;color:#4a4a4a}.ds-chip-on{background:#111;color:#fff}.ds-chip-on span{color:#c9c9c9}.ds-chip:hover,.ds-chip:focus-visible{outline:none;border:2px solid #111;background:#ffe14a;color:#111;font-weight:800}.ds-chip:hover span,.ds-chip:focus-visible span{color:#111}"
+    },
+    {
+      "name": "Top Band",
+      "kind": "nav",
+      "refersTo": "band-top",
+      "description": "56dp shell band with title, counts and platform badges between L1 and R1.",
+      "html": "<header class=\"ds-band\"><div><b>SNES</b><small>788 games in 3,412 files · English-first</small></div><nav><kbd>L1</kbd><a class=\"ds-line\" style=\"background:#077777\">GBA</a><a class=\"ds-line ds-line-cur\" style=\"background:#c8102e\" aria-current=\"true\">SNES</a><a class=\"ds-line\" style=\"background:#6b4fbb\">PS1</a><kbd>R1</kbd></nav></header>",
+      "css": ".ds-band{font-family:Archivo,Roboto,sans-serif;font-stretch:85%;font-variant-numeric:tabular-nums;height:56px;background:#111;color:#fff;display:flex;align-items:center;padding:0 16px}.ds-band b{display:block;font-size:24px;font-weight:800;font-stretch:75%;line-height:1.1}.ds-band small{font-size:12px;color:#c9c9c9}.ds-band nav{margin-left:auto;display:flex;align-items:center;gap:6px}.ds-band kbd{font:inherit;font-size:12px;font-weight:700;border:1px solid #8a8a8a;border-radius:4px;padding:2px 6px;color:#e6e6e6}.ds-line{height:26px;padding:0 8px;border-radius:5px;color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;text-decoration:none}.ds-line-cur{height:32px;padding:0 12px;border-radius:6px;font-size:15px;font-weight:800;box-shadow:0 0 0 2px #111,0 0 0 4px #fff}.ds-line:focus-visible{outline:none;box-shadow:0 0 0 2px #111,0 0 0 4px #ffe14a}"
+    },
+    {
+      "name": "Panel Tabs",
+      "kind": "nav",
+      "refersTo": "band-panel-tabs",
+      "description": "48dp bottom band; active tab white with a 4dp highlighter underline.",
+      "html": "<nav class=\"ds-tabs\"><kbd>L2</kbd><a class=\"ds-tab ds-tab-on\" href=\"#\">Details</a><a class=\"ds-tab\" href=\"#\">Filter</a><a class=\"ds-tab\" href=\"#\">Jobs <i>1</i></a><kbd style=\"margin-left:auto\">R2</kbd></nav>",
+      "css": ".ds-tabs{font-family:Archivo,Roboto,sans-serif;font-stretch:85%;font-variant-numeric:tabular-nums;height:48px;background:#111;display:flex;align-items:stretch;padding:0 12px;gap:4px}.ds-tabs kbd{align-self:center;font:inherit;font-size:12px;font-weight:700;border:1px solid #8a8a8a;border-radius:4px;padding:2px 6px;color:#e6e6e6;margin-right:8px}.ds-tab{color:#c9c9c9;text-decoration:none;font-size:15px;font-weight:600;padding:0 14px;display:flex;align-items:center;gap:6px;border-bottom:4px solid transparent}.ds-tab i{font-style:normal;background:#ffe14a;color:#111;border-radius:9px;font-size:12px;font-weight:800;padding:0 6px}.ds-tab-on{color:#fff;font-weight:700;border-bottom-color:#ffe14a}.ds-tab:hover,.ds-tab:focus-visible{outline:none;color:#fff}"
+    },
+    {
+      "name": "Timetable Group",
+      "kind": "custom",
+      "refersTo": "table-row",
+      "description": "Keeper in bold on the highlighter, copies indented as connections, fate marks in the first column.",
+      "html": "<table class=\"ds-tt\"><tr class=\"ds-keep\"><td><svg width=\"14\" height=\"14\" viewBox=\"0 0 14 14\" aria-label=\"Keep, your rule\"><circle cx=\"7\" cy=\"7\" r=\"6\" fill=\"#111\"/></svg></td><th>The Legend of Zelda - A Link to the Past (USA)</th><td class=\"n\">1.0 MB</td><td><b>Kept over 3</b></td></tr><tr class=\"ds-conn ds-last\"><td><svg width=\"14\" height=\"14\" viewBox=\"0 0 14 14\" aria-label=\"Quarantine\"><path d=\"M2.5 2.5 11.5 11.5M11.5 2.5 2.5 11.5\" stroke=\"currentColor\" stroke-width=\"2.4\"/></svg></td><th>Zelda no Densetsu - Kamigami no Triforce (Japan)</th><td class=\"n\">1.0 MB</td><td class=\"r\">Japanese isn't in your list</td></tr><tr><td><svg width=\"14\" height=\"14\" viewBox=\"0 0 14 14\" aria-label=\"Keep, fallback\"><circle cx=\"7\" cy=\"7\" r=\"5.2\" fill=\"none\" stroke=\"#111\" stroke-width=\"1.8\"/></svg></td><th>Super Mario Kart (USA)</th><td class=\"n\">0.5 MB</td><td class=\"s\">Fallback: zipped copy</td></tr></table>",
+      "css": ".ds-tt{font-family:Archivo,Roboto,sans-serif;font-stretch:85%;font-variant-numeric:tabular-nums;width:100%;border-collapse:separate;border-spacing:0;color:#111;background:#fff}.ds-tt td,.ds-tt th{height:48px;padding:0 10px;border-bottom:1px solid #d9d9d6;font-size:14px;text-align:left;white-space:nowrap}.ds-tt th{font-weight:700}.ds-tt .n{text-align:right}.ds-tt .s{color:#4a4a4a}.ds-keep td,.ds-keep th{background:#ffe14a;border-top:2px solid #111;border-bottom-color:#e0c235}.ds-keep th{font-weight:800}.ds-conn td,.ds-conn th{background:#fff5bf;border-bottom-color:#eadb8f}.ds-conn th{font-weight:400;font-size:13px;padding-left:26px}.ds-conn .r{color:#3d3a26}.ds-last td,.ds-last th{border-bottom:2px solid #111}.ds-tt tr:hover td,.ds-tt tr:hover th{background:#ffe14a}"
+    },
+    {
+      "name": "Hint Bar",
+      "kind": "custom",
+      "refersTo": "hint-bar",
+      "description": "44dp controller hints; primary action at the right end.",
+      "html": "<footer class=\"ds-hints\"><span><i>A</i>Select</span><span><i>B</i>Back</span><span><i class=\"p\">Select</i>Actions</span><span class=\"ds-primary\"><i class=\"p\">Start</i>Apply 2,663 changes</span></footer>",
+      "css": ".ds-hints{font-family:Archivo,Roboto,sans-serif;font-stretch:85%;font-variant-numeric:tabular-nums;height:44px;border-top:1px solid #d9d9d6;display:flex;align-items:center;gap:12px;padding:0 16px;font-size:13px;color:#111;background:#fff}.ds-hints span{display:flex;align-items:center;gap:6px}.ds-hints i{font-style:normal;width:22px;height:22px;border-radius:50%;background:#111;color:#fff;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center}.ds-hints i.p{width:auto;border-radius:11px;padding:0 8px}.ds-primary{margin-left:auto;font-weight:700}"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "text-field",
+      "description": "48dp field with a label above; focus takes the highlighter edge.",
+      "html": "<label class=\"ds-field\"><span>Or paste prod.keys here</span><input placeholder=\"Paste the contents of prod.keys\"></label>",
+      "css": ".ds-field{font-family:Archivo,Roboto,sans-serif;font-stretch:85%;font-variant-numeric:tabular-nums;display:flex;flex-direction:column;gap:6px;color:#111}.ds-field span{font-size:13px;font-weight:700}.ds-field input{font:inherit;height:48px;box-sizing:border-box;padding:13px 12px;border:1.5px solid #4a4a4a;border-radius:6px;background:#fff;color:#111;font-size:14px}.ds-field input:focus-visible{outline:none;border:2px solid #111;background:#fff5bf}"
+    },
+    {
+      "name": "Switch",
+      "kind": "input",
+      "refersTo": "switch",
+      "description": "Outlined ink switch, with On or Off written beside it.",
+      "html": "<label class=\"ds-sw\"><span>Off</span><input type=\"checkbox\" role=\"switch\"></label>",
+      "css": ".ds-sw{font-family:Archivo,Roboto,sans-serif;font-stretch:85%;font-variant-numeric:tabular-nums;display:inline-flex;align-items:center;gap:12px;font-size:13px;font-weight:700;color:#111}.ds-sw input{appearance:none;-webkit-appearance:none;margin:0;width:52px;height:32px;box-sizing:border-box;border:2px solid #111;border-radius:16px;background:radial-gradient(circle at 14px 50%,#111 0 7px,transparent 7.5px) #fff;cursor:pointer}.ds-sw input:checked{background:radial-gradient(circle at 34px 50%,#fff 0 7px,transparent 7.5px) #111}.ds-sw input:focus-visible{outline:none;box-shadow:0 0 0 3px #ffe14a}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Day Edition Timetable",
+    "overview": "Romnibus is set like a printed railway timetable. Each game is one line. The keeper is set bold, the other copies hang under it as indented connections, and every fate is a footnote mark keyed at the foot of the screen. The page is white paper with black ink, framed by a black shell band, and the only colour that moves is highlighter yellow: it marks where the controller is and which rule decided. It is dense on purpose, because a first scan runs to tens of thousands of files, and it holds its place with rules, a letter index and a running count, not with cards or imagery.\n\nThe surface is a native Jetpack Compose app on the AYN Thor: a 960 by 540 dp top screen for the table and a 620 by 540 dp bottom screen for Details, Filter and Jobs, all driven by the controller. On one screen the panels become a side panel. Material 3 components sit underneath and are restyled to this grammar; nothing should read as stock Material, a launcher grid, a raw spreadsheet or a retro costume.\n\nThe night edition is the same page on an ink ground. It changes the ground, ink and rules and keeps the highlighter, the marks and the layout.",
+    "keyCharacteristics": [
+      "One line per game, keeper bold, copies indented below as connections.",
+      "Fates are shapes in ink, solid when the user's rule decided and outlined when a fallback did.",
+      "Highlighter yellow is the focus and the deciding rule, and nothing else.",
+      "Black bands top and bottom carry titles, tabs and controller keycaps.",
+      "Archivo at a narrow width, on a short ladder of sizes, with tabular figures everywhere."
+    ],
+    "rules": [
+      {
+        "name": "The One Highlighter Rule",
+        "body": "Yellow means \"you are here\" or \"this decided it\". It never decorates, never marks a category and never becomes a glow. A screen shows one focused item in full highlighter; only the opened group's rows take the pale tint.",
+        "section": "colors"
+      },
+      {
+        "name": "The Line Colour Rule",
+        "body": "Platform colours live on platform badges and nowhere else. Red on a badge is the Nintendo line; it is never a warning, an error or a destructive action.",
+        "section": "colors"
+      },
+      {
+        "name": "The Ink Warning Rule",
+        "body": "Destructive actions are ink buttons with the cross mark and words that say what can't be undone. Failure is an outlined triangle and the word \"Failed\" in bold ink. Status is never colour alone.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Figures Rule",
+        "body": "Every number uses tabular figures: sizes, scores, counts, steps, dates. Numbers right-align in their columns.",
+        "section": "typography"
+      },
+      {
+        "name": "The Weight Carries Rank Rule",
+        "body": "Hierarchy comes from weight and width, not colour or size jumps: keeper bold, copy regular, focused extra bold.",
+        "section": "typography"
+      },
+      {
+        "name": "The Ruled Not Boxed Rule",
+        "body": "Groups are separated by rules, never by cards, rounded containers or shadows. A filter rule card is a bold \"All of\" line with clauses indented under it; \"Or\" is a full-width 2 dp ink rule with the word on it.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do set every game on one line, keeper bold, with copies indented under it only when the group is opened.",
+      "Do mark every fate with its shape and a word or count; solid for the user's rule, outlined for a fallback.",
+      "Do use highlighter #ffe14a for focus and for the deciding rule, with ink text on it, in both editions.",
+      "Do keep rows, buttons and inputs at 48 dp and text at 12 sp or larger.",
+      "Do give long lists the letter index and a \"412 of 788\" readout.",
+      "Do separate groups with 2 dp ink rules and rows with 1 dp #d9d9d6 rules.",
+      "Do bundle Archivo and use tabular figures for every number.",
+      "Do end the bottom screen with the hint bar and put the primary action at its right end."
+    ],
+    "donts": [
+      "Don't use platform colours anywhere but platform badges.",
+      "Don't use red, or any colour, to mean danger or failure; use ink, the cross or triangle mark, and words.",
+      "Don't put groups in cards, rounded boxes or boxes inside boxes.",
+      "Don't use drop shadows or a glow for focus.",
+      "Don't use emoji or Unicode symbols as icons; draw marks as vectors.",
+      "Don't shrink rows to fit more; drop lower-priority rows or columns.",
+      "Don't animate anything except the group unfolding and the highlighter moving."
+    ]
+  }
+}

@@ -5,6 +5,9 @@
     "MD013": false,
     // Table cells aren't padded to line up, which would only add churn.
     "MD060": false,
+    // DESIGN.md repeats subsections such as "Named Rules" under each of its
+    // sections, so a heading only has to differ from its siblings.
+    "MD024": { "siblings_only": true },
   },
   // Files git ignores (node_modules, coverage, build output) are skipped.
   "gitignore": true,
