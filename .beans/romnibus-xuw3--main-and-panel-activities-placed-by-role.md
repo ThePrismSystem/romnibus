@@ -1,11 +1,11 @@
 ---
 # romnibus-xuw3
 title: Main and panel activities placed by role
-status: todo
+status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-17T17:05:13Z
-updated_at: 2026-12-17T17:05:13Z
+updated_at: 2026-12-17T20:09:17Z
 parent: romnibus-ldat
 blocked_by:
     - romnibus-g7b3

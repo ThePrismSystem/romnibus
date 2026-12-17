@@ -18,6 +18,8 @@ enum class HintAction {
     SPACE,
     DONE,
     CANCEL,
+    PAUSE,
+    CONTINUE,
 }
 
 /** A button and what it does here; the [primary] hint sits at the right end of the hint bar. */

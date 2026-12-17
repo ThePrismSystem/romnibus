@@ -1,0 +1,99 @@
+package io.github.theprismsystem.romnibus
+
+import android.view.KeyEvent
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import io.github.theprismsystem.romnibus.core.view.InputArea
+import io.github.theprismsystem.romnibus.core.view.PadButton
+import io.github.theprismsystem.romnibus.shell.Panels
+import io.github.theprismsystem.romnibus.shell.PanelsStyle
+import io.github.theprismsystem.romnibus.shell.Placement
+import io.github.theprismsystem.romnibus.shell.ShellActivity
+
+/**
+ * The panel screen on the second display. Its manifest entry gives it a task of its own, launched once, and kept out
+ * of recents. Back never closes it.
+ */
+@DeviceOnly
+class PanelActivity : ShellActivity() {
+    override val area = InputArea.PANEL
+
+    override fun onStart() {
+        super.onStart()
+        app.shell.panelsOn.value = displayId
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (app.shell.panelsOn.value == displayId) app.shell.panelsOn.value = null
+    }
+
+    override fun place(placement: Placement) {
+        val panels = placement.roles.panels
+        when {
+            panels == null -> finishAndRemoveTask()
+            panels != displayId -> moveTo(panels)
+        }
+    }
+
+    // In the panels, the shoulders, Select, Start and B act on the view; A presses the focused control, and the
+    // D-pad moves between controls.
+    override fun pad(
+        event: KeyEvent,
+        button: PadButton,
+        down: Boolean,
+    ): Boolean =
+        when (button) {
+            in VIEW_KEYS -> super.pad(event, button, down)
+            PadButton.A ->
+                toCompose(
+                    KeyEvent(
+                        event.downTime,
+                        event.eventTime,
+                        event.action,
+                        KeyEvent.KEYCODE_DPAD_CENTER,
+                        event.repeatCount,
+                        event.metaState,
+                        event.deviceId,
+                        event.scanCode,
+                        event.flags,
+                        event.source,
+                    ),
+                )
+            else -> toCompose(event)
+        }
+
+    @Composable
+    override fun Screen() {
+        val screen by app.libraryView.screen.collectAsState()
+        val jobs by app.shell.jobs.collectAsState()
+        val overlay by app.shell.overlay.collectAsState()
+        Panels(
+            screen,
+            jobs,
+            overlay,
+            app.shell.actions(),
+            PanelsStyle.FULL,
+            send = app.libraryView::send,
+            onAction = app.shell::choose,
+            modifier = Modifier.fillMaxSize().testTag("panels"),
+        )
+    }
+
+    private companion object {
+        val VIEW_KEYS =
+            setOf(
+                PadButton.L1,
+                PadButton.R1,
+                PadButton.L2,
+                PadButton.R2,
+                PadButton.SELECT,
+                PadButton.START,
+                PadButton.B,
+            )
+    }
+}

@@ -129,6 +129,8 @@ class JobServiceTest {
     fun resumesInterruptedWorkWhenTheAppOpens() {
         val content = bytes(100_000)
         val (id, src, dst) = planInterruptedMove(content)
+        // Here the resume prompt has been answered; ShellTest covers the prompt itself.
+        app.resumeAsked = true
 
         openApp()
         awaitState(id, JobState.DONE)
