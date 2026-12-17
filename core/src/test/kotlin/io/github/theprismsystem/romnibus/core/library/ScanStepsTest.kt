@@ -216,6 +216,30 @@ class ScanStepsTest {
         }
 
     @Test
+    fun aStepForARemovedRootWritesNothing() =
+        runTest {
+            file("snes/a.sfc")
+            val scanId = library.scans.start()
+            library.roots.remove(root.id)
+            steps.run(context, ScanFolderStep(scanId, root.id, root.ref, "snes"))
+            assertEquals(emptyList(), storage.opened)
+            assertEquals(emptyList(), rows("snes"))
+            assertNull(library.scans.folder(root.id, "snes"))
+        }
+
+    @Test
+    fun aRootRemovedDuringItsScanKeepsNoRows() =
+        runTest {
+            file("snes/a.sfc")
+            file("snes/sub/b.sfc")
+            val scanId = library.scans.start()
+            storage.onList = { if (it.id.endsWith("/snes/sub")) library.roots.remove(root.id) }
+            steps.run(context, ScanFolderStep(scanId, root.id, root.ref, "snes"))
+            assertEquals(emptyList(), rows("snes"))
+            assertNull(library.scans.folder(root.id, "snes"))
+        }
+
+    @Test
     fun aFileMovedToAFolderWalkedLaterKeepsItsRow() =
         runTest {
             val a = file("snes/a.sfc")
@@ -653,7 +677,11 @@ class ScanStepsTest {
         var vanishOn: String? = null
         private var gone = false
 
+        /** Runs while a folder is listed, as something else the app does at that moment. */
+        var onList: (Ref) -> Unit = {}
+
         override fun list(dir: Ref): List<Entry> {
+            onList(dir)
             if (failList?.let { dir.id.endsWith("/$it") } == true) throw StorageException("denied")
             if (vanishOn?.let { dir.id.endsWith("/$it") } == true) gone = true
             if (gone) return emptyList()

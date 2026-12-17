@@ -30,14 +30,21 @@ class LibraryRoots internal constructor(
 ) {
     private val queries = db.libraryQueries
 
-    /** Adds the root at [ref], or gives the one already there. */
+    /**
+     * Adds the root at [ref], or gives the one already there for the same folder. Throws RootOverlapException when
+     * [ref] holds a root or sits inside one, since their files would be scanned twice.
+     */
     fun add(
         ref: Ref,
         volume: String,
     ): LibraryRoot =
         queries.transactionWithResult {
-            queries.insertRoot(ref.id, volume, clock.millis())
-            queries.rootByRef(ref.id, ::root).executeAsOne()
+            val roots = all()
+            roots.firstOrNull { RootOverlap.same(it.ref, ref) } ?: run {
+                RootOverlap.of(ref, roots)?.let { throw RootOverlapException(it) }
+                queries.insertRoot(ref.id, volume, clock.millis())
+                queries.rootByRef(ref.id, ::root).executeAsOne()
+            }
         }
 
     fun all(): List<LibraryRoot> = queries.roots(::root).executeAsList()

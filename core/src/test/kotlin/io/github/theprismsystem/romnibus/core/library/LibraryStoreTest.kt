@@ -23,6 +23,7 @@ import org.junit.After
 import java.util.Properties
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -64,6 +65,23 @@ class LibraryStoreTest {
                 QueryResult.Value(cursor.getString(0))
             }, 0)
             .value
+
+    @Test
+    fun addingAnOverlappingRootIsRefused() {
+        assertEquals(
+            root,
+            assertFailsWith<RootOverlapException> { store.roots.add(Ref("/roms/snes"), "primary") }.existing,
+        )
+        assertEquals(root, assertFailsWith<RootOverlapException> { store.roots.add(Ref("/"), "primary") }.existing)
+        assertEquals(root, store.roots.add(Ref("/roms/"), "primary"))
+        assertEquals(listOf(root), store.roots.all())
+        assertEquals(
+            "/roms2",
+            store.roots
+                .add(Ref("/roms2"), "primary")
+                .ref.id,
+        )
+    }
 
     @Test
     fun addingARootTwiceGivesTheSameRoot() {
