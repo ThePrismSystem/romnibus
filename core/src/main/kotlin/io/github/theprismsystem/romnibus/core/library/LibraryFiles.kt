@@ -34,6 +34,7 @@ class LibraryFiles internal constructor(
         scanId: Long,
     ): Long =
         queries.transactionWithResult {
+            queries.bumpRevision()
             val json = LibraryJson.encodeToString(ENTRIES, record.entries)
             val existing = queries.fileAt(record.rootId, record.folder, record.relPath).executeAsOneOrNull()
             if (existing == null) {
@@ -95,13 +96,19 @@ class LibraryFiles internal constructor(
         id: Long,
         place: FilePlace,
         scanId: Long,
-    ) = with(place) { queries.relocate(rootId, folder, platform, relPath, ref.id, scanId, id) }
+    ) = queries.transaction {
+        queries.bumpRevision()
+        with(place) { queries.relocate(rootId, folder, platform, relPath, ref.id, scanId, id) }
+    }
 
     /** Makes [trackId] a TRACK of the sheet [discId], or a ROM again when [discId] is null. */
     fun setDisc(
         trackId: Long,
         discId: Long?,
-    ) = queries.setDisc(discId, if (discId == null) FileKind.ROM else FileKind.TRACK, trackId)
+    ) = queries.transaction {
+        queries.bumpRevision()
+        queries.setDisc(discId, if (discId == null) FileKind.ROM else FileKind.TRACK, trackId)
+    }
 
     fun populated(): List<PopulatedFolder> =
         queries

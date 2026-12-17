@@ -16,6 +16,11 @@ class LibraryStore(
     val scans = ScanRecords(db, clock)
     val files = LibraryFiles(db)
     val identities = FileIdentities(db)
+
+    private val queries = db.libraryQueries
+
+    /** A number that moves on whenever a file row is added, changed, moved, linked or deleted. */
+    fun revision(): Long = queries.revision().executeAsOneOrNull() ?: 0
 }
 
 class LibraryRoots internal constructor(
@@ -42,6 +47,7 @@ class LibraryRoots internal constructor(
      */
     fun remove(id: Long) =
         queries.transaction {
+            queries.bumpRevision()
             queries.unlinkTracksOfRoot(id)
             queries.deleteRootIdentities(id)
             queries.deleteRootFiles(id)
@@ -68,7 +74,17 @@ class ScanRecords internal constructor(
             queries.lastInsertRowId().executeAsOne()
         }
 
-    fun markIdentified(scanId: Long) = queries.markIdentified(clock.millis(), scanId)
+    /** Records that scan [scanId] identified the library from [inputs]. */
+    fun markIdentified(
+        scanId: Long,
+        inputs: IdentifyInputs,
+    ) = queries.markIdentified(clock.millis(), inputs.revision, inputs.dats, scanId)
+
+    /** What the newest identified scan identified the library from, or null when no scan has. */
+    fun lastIdentification(): IdentifyInputs? =
+        queries.lastIdentification().executeAsOneOrNull()?.let { last ->
+            last.identified_revision?.let { IdentifyInputs(it, last.identified_dats.orEmpty()) }
+        }
 
     /** The newest scan whose identify step finished, or null when none has. */
     fun identified(): Long? = queries.identifiedScan().executeAsOneOrNull()
@@ -101,6 +117,7 @@ class ScanRecords internal constructor(
      */
     fun prune(scanId: Long) =
         queries.transaction {
+            if (queries.countPruned(scanId).executeAsOne() > 0) queries.bumpRevision()
             queries.unlinkTracksOfPruned(scanId)
             queries.deletePrunedIdentities(scanId)
             queries.deletePruned(scanId)
