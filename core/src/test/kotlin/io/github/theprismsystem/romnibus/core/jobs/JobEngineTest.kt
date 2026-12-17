@@ -304,4 +304,24 @@ class JobEngineTest {
             assertEquals(JobState.RUNNING, journal.job(id)?.state)
             assertEquals(listOf(StepState.DONE, StepState.PLANNED, StepState.PLANNED), stepStates(id))
         }
+
+    @Test
+    fun retryQueuesAFailedJobFromItsFailedStep() {
+        val id = journal.plan("scan", BatchId.random(), listOf("{}", "{}", "{}"))
+        journal.finishStep(id, 0)
+        journal.moveJob(id, setOf(JobState.QUEUED), JobState.RUNNING)
+        journal.failJob(id, 1, "boom")
+        engine().retry(id)
+        assertEquals(JobState.QUEUED, journal.job(id)?.state)
+        assertEquals(listOf(StepState.DONE, StepState.PLANNED, StepState.PLANNED), stepStates(id))
+        assertEquals(listOf(null, null, null), journal.steps(id).map { it.error })
+    }
+
+    @Test
+    fun retryLeavesOtherStatesAlone() {
+        val id = journal.plan("scan", BatchId.random(), listOf("{}"))
+        journal.moveJob(id, setOf(JobState.QUEUED), JobState.PAUSED)
+        engine().retry(id)
+        assertEquals(JobState.PAUSED, journal.job(id)?.state)
+    }
 }
