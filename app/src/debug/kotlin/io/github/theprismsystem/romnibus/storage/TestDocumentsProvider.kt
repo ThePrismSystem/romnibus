@@ -2,6 +2,7 @@ package io.github.theprismsystem.romnibus.storage
 
 import android.database.Cursor
 import android.database.MatrixCursor
+import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.ParcelFileDescriptor
 import android.os.StatFs
@@ -14,14 +15,18 @@ import java.io.FileNotFoundException
 
 /**
  * A documents provider for tests, with two roots, `a` and `b`, served from
- * `filesDir/testdocuments`. Document ids are `<root>:<relative path>`. Like
- * ExternalStorageProvider, it gives a create or rename onto a taken name the name `name (1)`,
- * and deletes a directory with everything in it.
+ * `filesDir/testdocuments`. Document ids are `<root>:<relative path>`. It behaves like
+ * ExternalStorageProvider on casefolded internal storage or a FAT SD card: names are taken
+ * whatever their case, a create or rename onto a taken name gets `name (1)`, characters FAT
+ * can't hold become `_`, a move onto a taken name fails, and a directory is deleted with
+ * everything in it.
  */
 @DeviceOnly
 class TestDocumentsProvider : DocumentsProvider() {
     private val base by lazy {
-        File(checkNotNull(context).filesDir, "testdocuments").also { base -> ROOTS.forEach { File(base, it).mkdirs() } }
+        File(checkNotNull(context).filesDir, "testdocuments").canonicalFile.also { base ->
+            ROOTS.forEach { File(base, it).mkdirs() }
+        }
     }
 
     override fun onCreate(): Boolean = true
@@ -50,7 +55,10 @@ class TestDocumentsProvider : DocumentsProvider() {
         sortOrder: String?,
     ): Cursor =
         MatrixCursor(projection ?: DOCUMENT_COLUMNS).apply {
-            existing(parentDocumentId).listFiles()?.forEach { addDocument(idOf(it), it) }
+            existing(parentDocumentId).listFiles()?.forEach { child ->
+                repeat(if (listTwice) 2 else 1) { addDocument(idOf(child), child) }
+            }
+            listingExtra?.let { key -> extras = Bundle().apply { putBoolean(key, true) } }
         }
 
     override fun openDocument(
@@ -86,9 +94,11 @@ class TestDocumentsProvider : DocumentsProvider() {
         targetParentDocumentId: String,
     ): String {
         val before = existing(sourceDocumentId)
-        val after = File(existing(targetParentDocumentId), before.name)
-        check(!after.exists() && before.renameTo(after)) { "couldn't move ${before.name}" }
-        return idOf(after)
+        val target = existing(targetParentDocumentId)
+        check(
+            !taken(target, before.name) && before.renameTo(File(target, before.name)),
+        ) { "couldn't move ${before.name}" }
+        return idOf(File(target, before.name))
     }
 
     override fun deleteDocument(documentId: String) {
@@ -103,9 +113,10 @@ class TestDocumentsProvider : DocumentsProvider() {
             documentId.startsWith(if (parentDocumentId.endsWith(":")) parentDocumentId else "$parentDocumentId/")
 
     private fun fileOf(documentId: String): File {
-        val root = documentId.substringBefore(':')
-        require(root in ROOTS) { "no root $root" }
-        return File(File(base, root), documentId.substringAfter(':'))
+        val root = File(base, documentId.substringBefore(':')).canonicalFile
+        val file = File(root, documentId.substringAfter(':')).canonicalFile
+        require(root.name in ROOTS && file.startsWith(root)) { "$documentId isn't in a root" }
+        return file
     }
 
     private fun existing(documentId: String): File =
@@ -116,14 +127,21 @@ class TestDocumentsProvider : DocumentsProvider() {
         return relative.substringBefore('/') + ":" + relative.substringAfter('/', "")
     }
 
+    private fun taken(
+        dir: File,
+        name: String,
+    ) = dir.list().orEmpty().any { it.equals(name, ignoreCase = true) }
+
     private fun unique(
         dir: File,
         name: String,
     ): File {
-        val dot = name.lastIndexOf('.').takeIf { it > 0 } ?: name.length
+        val safe = name.map { if (it in FAT_INVALID || it < ' ') '_' else it }.joinToString("")
+        val dot = safe.lastIndexOf('.').takeIf { it > 0 } ?: safe.length
         return generateSequence(0) { it + 1 }
-            .map { n -> File(dir, if (n == 0) name else "${name.take(dot)} ($n)${name.drop(dot)}") }
-            .first { !it.exists() }
+            .map { n -> if (n == 0) safe else "${safe.take(dot)} ($n)${safe.drop(dot)}" }
+            .first { !taken(dir, it) }
+            .let { File(dir, it) }
     }
 
     private fun MatrixCursor.addDocument(
@@ -149,9 +167,18 @@ class TestDocumentsProvider : DocumentsProvider() {
             .add(Document.COLUMN_FLAGS, flags)
     }
 
-    private companion object {
-        val ROOTS = listOf("a", "b")
-        val ROOT_COLUMNS =
+    companion object {
+        /** Tests set this to a cursor extra key, such as EXTRA_LOADING, for listings to carry. */
+        @Volatile
+        var listingExtra: String? = null
+
+        /** Tests set this to list every child twice, as a provider holding two files with one name does. */
+        @Volatile
+        var listTwice = false
+
+        private const val FAT_INVALID = "\"*/:<>?\\|"
+        private val ROOTS = listOf("a", "b")
+        private val ROOT_COLUMNS =
             arrayOf(
                 Root.COLUMN_ROOT_ID,
                 Root.COLUMN_DOCUMENT_ID,
@@ -159,7 +186,7 @@ class TestDocumentsProvider : DocumentsProvider() {
                 Root.COLUMN_FLAGS,
                 Root.COLUMN_AVAILABLE_BYTES,
             )
-        val DOCUMENT_COLUMNS =
+        private val DOCUMENT_COLUMNS =
             arrayOf(
                 Document.COLUMN_DOCUMENT_ID,
                 Document.COLUMN_DISPLAY_NAME,

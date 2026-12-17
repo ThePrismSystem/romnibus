@@ -7,6 +7,9 @@ import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import android.provider.DocumentsContract.Root
+import android.system.ErrnoException
+import android.system.Os
+import android.system.OsConstants
 import androidx.core.net.toUri
 import io.github.theprismsystem.romnibus.DeviceOnly
 import io.github.theprismsystem.romnibus.core.storage.CrossVolumeException
@@ -19,9 +22,12 @@ import io.github.theprismsystem.romnibus.core.storage.TargetExistsException
 import io.github.theprismsystem.romnibus.core.storage.checkName
 import java.io.FileOutputStream
 import java.io.FilterOutputStream
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
-import java.io.SyncFailedException
+import java.text.Normalizer
+import java.util.Locale
+import java.util.UUID
 
 /**
  * Storage through the Storage Access Framework, for folders the user granted with the system
@@ -35,7 +41,16 @@ class SafStorage(
         val uri = dir.uri()
         val children = DocumentsContract.buildChildDocumentsUriUsingTree(uri, DocumentsContract.getDocumentId(uri))
         val cursor = resolver.query(children, ENTRY_COLUMNS, null, null, null) ?: throw NotFoundException(dir.id)
-        return cursor.use { rows -> generateSequence { if (rows.moveToNext()) rows.entry(uri) else null }.toList() }
+        return cursor.use { rows ->
+            // A cloud provider may answer before it has everything. A name missing from such a
+            // listing doesn't mean the file is gone, so the listing is an error instead.
+            if (rows.extras.getBoolean(DocumentsContract.EXTRA_LOADING) ||
+                rows.extras.containsKey(DocumentsContract.EXTRA_ERROR)
+            ) {
+                throw StorageException("${dir.id} hasn't been listed in full")
+            }
+            generateSequence { if (rows.moveToNext()) rows.entry(uri) else null }.toList()
+        }
     }
 
     override fun stat(ref: Ref): Entry? =
@@ -76,11 +91,12 @@ class SafStorage(
     ): Ref {
         checkName(newName)
         val source = find(dir, name) ?: throw NotFoundException(name)
-        if (find(dir, newName) != null) throw TargetExistsException(newName)
-        val renamed =
-            DocumentsContract.renameDocument(resolver, source.ref.uri(), newName)
-                ?: throw StorageException("$name couldn't be renamed")
-        return Ref(renamed.toString())
+        val caseOnly = sameName(name, newName)
+        if (!caseOnly && taken(dir, newName)) throw TargetExistsException(newName)
+        // On casefolded storage a provider sees a rename that only changes case as a rename onto
+        // a taken name, so that one goes through a temp name.
+        val from = if (caseOnly) renameChecked(source.ref, name, ".romnibus-${UUID.randomUUID()}") else source.ref
+        return renameChecked(from, name, newName)
     }
 
     override fun move(
@@ -92,7 +108,7 @@ class SafStorage(
         if (volumeId(fromDir) != volumeId(toDir) || !supportsMove(source.ref)) {
             throw CrossVolumeException("$name can't move from ${fromDir.id} to ${toDir.id} in place")
         }
-        if (find(toDir, name) != null) throw TargetExistsException(name)
+        if (taken(toDir, name)) throw TargetExistsException(name)
         val moved =
             DocumentsContract.moveDocument(resolver, source.ref.uri(), fromDir.uri(), toDir.uri())
                 ?: throw StorageException("$name couldn't be moved")
@@ -139,12 +155,43 @@ class SafStorage(
         }
     }
 
+    // Some providers, Drive among them, hold two files with one name. Picking one could check
+    // one file and then delete the other, so a name listed twice is an error.
     private fun find(
         dir: Ref,
         name: String,
     ): Entry? {
         checkName(name)
-        return list(dir).firstOrNull { it.name == name }
+        val matches = list(dir).filter { it.name == name }
+        if (matches.size > 1) throw StorageException("${dir.id} lists $name more than once")
+        return matches.singleOrNull()
+    }
+
+    /** Whether [name] is taken in [dir] as casefolded storage or a FAT card sees it. */
+    private fun taken(
+        dir: Ref,
+        name: String,
+    ): Boolean {
+        checkName(name)
+        return list(dir).any { sameName(it.name, name) }
+    }
+
+    // A provider may rewrite characters FAT can't hold, or pick "name (1)" for a name taken since
+    // the check. Then the document goes back to [original] and the rename fails.
+    private fun renameChecked(
+        ref: Ref,
+        original: String,
+        wanted: String,
+    ): Ref {
+        val renamed =
+            DocumentsContract.renameDocument(resolver, ref.uri(), wanted)
+                ?: throw StorageException("$original couldn't be renamed")
+        val landed = stat(Ref(renamed.toString()))?.name
+        if (landed != wanted) {
+            DocumentsContract.renameDocument(resolver, renamed, original)
+            throw StorageException("$original wasn't renamed: the provider would have named it $landed, not $wanted")
+        }
+        return Ref(renamed.toString())
     }
 
     private fun createDocument(
@@ -152,7 +199,7 @@ class SafStorage(
         name: String,
         mimeType: String,
     ): Ref {
-        if (find(dir, name) != null) throw TargetExistsException(name)
+        if (taken(dir, name)) throw TargetExistsException(name)
         val created =
             DocumentsContract.createDocument(resolver, dir.uri(), mimeType, name)
                 ?: throw StorageException("$name couldn't be created")
@@ -212,7 +259,7 @@ class SafStorage(
 
 /** Flushes the file to the device on close, where the provider's descriptor allows it. */
 @DeviceOnly
-private class SyncedDescriptorStream(
+internal class SyncedDescriptorStream(
     private val descriptor: ParcelFileDescriptor,
 ) : FilterOutputStream(FileOutputStream(descriptor.fileDescriptor)) {
     private var closed = false
@@ -229,12 +276,24 @@ private class SyncedDescriptorStream(
         try {
             out.flush()
             try {
-                descriptor.fileDescriptor.sync()
-            } catch (_: SyncFailedException) {
-                // A cloud provider's pipe can't be synced; the provider handles durability.
+                Os.fsync(descriptor.fileDescriptor)
+            } catch (e: ErrnoException) {
+                // A pipe, as a cloud provider may hand out, can't be synced (EINVAL), and the
+                // provider sees to durability. Any other failure, such as EIO from a failing SD
+                // card, means the bytes may not be on it, so a later step mustn't delete the source.
+                if (e.errno != OsConstants.EINVAL) throw IOException("the file couldn't be synced to the device", e)
             }
         } finally {
             descriptor.close()
         }
     }
 }
+
+// Casefolded internal storage and FAT SD cards treat names that differ only in case or Unicode
+// form as one name.
+private fun sameName(
+    a: String,
+    b: String,
+) = fold(a) == fold(b)
+
+private fun fold(name: String) = Normalizer.normalize(name, Normalizer.Form.NFC).lowercase(Locale.ROOT)

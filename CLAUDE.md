@@ -48,7 +48,9 @@ paths, for folders reached with all-files access and later for the desktop app. 
 `RoutingStorage` sends `content://` refs to `SafStorage` and paths to `PathStorage`. Both
 backends pass the contract tests in `core/src/testFixtures` (`StorageContract`): `PathStorage`
 on the JVM and `SafStorage` on the device, against `TestDocumentsProvider`. That's a debug-only
-documents provider with two roots, and it stays disabled until the test enables it.
+documents provider with two roots that acts like ExternalStorageProvider on casefolded storage or
+a FAT card: a name is taken whatever its case, a taken name becomes `name (1)`, and characters
+FAT can't hold become `_`. It's enabled only while the test runs.
 
 ## Emulator
 
