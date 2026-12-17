@@ -51,3 +51,63 @@ CREATE INDEX dat_rom_by_crc ON dat_rom(crc32, size);
 
 CREATE INDEX dat_rom_by_game ON dat_rom(game_id);
 
+-- The library: roots, scans, files and their identities.
+CREATE TABLE library_root (
+  id INTEGER NOT NULL PRIMARY KEY,
+  ref TEXT NOT NULL UNIQUE,
+  volume TEXT NOT NULL,
+  added_at INTEGER NOT NULL
+);
+
+CREATE TABLE library_scan (
+  id INTEGER NOT NULL PRIMARY KEY,
+  started_at INTEGER NOT NULL,
+  identified_at INTEGER
+);
+
+CREATE TABLE folder_scan (
+  root_id INTEGER NOT NULL,
+  folder TEXT NOT NULL,
+  scan_id INTEGER NOT NULL,
+  files INTEGER NOT NULL,
+  complete INTEGER NOT NULL,
+  error TEXT,
+  PRIMARY KEY (root_id, folder)
+);
+
+CREATE TABLE library_file (
+  id INTEGER NOT NULL PRIMARY KEY,
+  root_id INTEGER NOT NULL,
+  folder TEXT NOT NULL,
+  platform TEXT NOT NULL,
+  rel_path TEXT NOT NULL,
+  ref TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  modified INTEGER NOT NULL,
+  file_key TEXT,
+  kind TEXT NOT NULL,
+  container TEXT NOT NULL,
+  fingerprint TEXT NOT NULL,
+  entries TEXT NOT NULL,
+  error TEXT,
+  disc_id INTEGER,
+  seen_scan INTEGER NOT NULL,
+  UNIQUE (root_id, folder, rel_path)
+);
+
+CREATE INDEX library_file_platform ON library_file(platform);
+
+CREATE INDEX library_file_key ON library_file(file_key) WHERE file_key IS NOT NULL;
+
+CREATE TABLE file_identity (
+  file_id INTEGER NOT NULL PRIMARY KEY,
+  kind TEXT NOT NULL,
+  dat_game TEXT,
+  dat_rom TEXT,
+  exact INTEGER NOT NULL,
+  alt TEXT,
+  misfile_folder TEXT,
+  misfile_reason TEXT,
+  arcade TEXT,
+  disc TEXT
+);

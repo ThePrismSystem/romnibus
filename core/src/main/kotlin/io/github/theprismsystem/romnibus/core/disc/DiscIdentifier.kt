@@ -4,6 +4,7 @@ import io.github.theprismsystem.romnibus.core.dat.DatStore
 import io.github.theprismsystem.romnibus.core.dat.RomHit
 import io.github.theprismsystem.romnibus.core.dat.RomQuery
 import io.github.theprismsystem.romnibus.core.hash.EntryHash
+import kotlinx.serialization.Serializable
 
 /**
  * The game a disc's tracks belong to. [unmatchedTracks] names tracks that game doesn't hold, a second copy of a track
@@ -11,6 +12,7 @@ import io.github.theprismsystem.romnibus.core.hash.EntryHash
  * the game's data track, with no cue or GDI sheet, as libretro's Redump DATs do, [complete] is null and only tracks
  * that belong to another game are unmatched.
  */
+@Serializable
 data class DiscMatch(
     val game: String,
     val complete: Boolean?,

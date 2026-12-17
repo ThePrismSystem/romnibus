@@ -1,5 +1,6 @@
 package io.github.theprismsystem.romnibus.core.identify
 
+import io.github.theprismsystem.romnibus.core.disc.DiscMatch
 import io.github.theprismsystem.romnibus.core.hash.AltKind
 
 enum class MatchKind { HASH, NAME, UNKNOWN, ARCADE, UNHASHED }
@@ -24,4 +25,5 @@ data class Identity(
     val altKind: AltKind? = null,
     val misfile: Misfile? = null,
     val arcade: ArcadeMatch? = null,
+    val disc: DiscMatch? = null,
 )

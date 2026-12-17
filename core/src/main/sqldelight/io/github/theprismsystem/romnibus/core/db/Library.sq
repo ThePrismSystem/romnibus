@@ -1,0 +1,174 @@
+import io.github.theprismsystem.romnibus.core.hash.Container;
+import io.github.theprismsystem.romnibus.core.identify.MatchKind;
+import io.github.theprismsystem.romnibus.core.identify.MisfileReason;
+import io.github.theprismsystem.romnibus.core.library.FileKind;
+import kotlin.Boolean;
+
+-- The folders the user chose as libraries, on any volume. Removing one deletes its files, their
+-- identities and its folder scans in code: nothing relies on foreign key cascades, which SQLite
+-- leaves off.
+CREATE TABLE library_root (
+  id INTEGER NOT NULL PRIMARY KEY,
+  ref TEXT NOT NULL UNIQUE,
+  volume TEXT NOT NULL,
+  added_at INTEGER NOT NULL
+);
+
+-- One row per scan. identified_at is set when the scan's identify step finishes.
+CREATE TABLE library_scan (
+  id INTEGER NOT NULL PRIMARY KEY,
+  started_at INTEGER NOT NULL,
+  identified_at INTEGER
+);
+
+-- The last scan of each platform folder under a root, and whether its walk finished.
+CREATE TABLE folder_scan (
+  root_id INTEGER NOT NULL,
+  folder TEXT NOT NULL,
+  scan_id INTEGER NOT NULL,
+  files INTEGER NOT NULL,
+  complete INTEGER AS Boolean NOT NULL,
+  error TEXT,
+  PRIMARY KEY (root_id, folder)
+);
+
+-- One row per file a scan found: where it is, what it looked like when hashed (size, modified,
+-- file_key and the fingerprint of how it was hashed), and its hashes as JSON. folder is the
+-- platform folder's name on disk and platform its ES-DE name. A track points at its sheet.
+CREATE TABLE library_file (
+  id INTEGER NOT NULL PRIMARY KEY,
+  root_id INTEGER NOT NULL,
+  folder TEXT NOT NULL,
+  platform TEXT NOT NULL,
+  rel_path TEXT NOT NULL,
+  ref TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  modified INTEGER NOT NULL,
+  file_key TEXT,
+  kind TEXT AS FileKind NOT NULL,
+  container TEXT AS Container NOT NULL,
+  fingerprint TEXT NOT NULL,
+  entries TEXT NOT NULL,
+  error TEXT,
+  disc_id INTEGER,
+  seen_scan INTEGER NOT NULL,
+  UNIQUE (root_id, folder, rel_path)
+);
+
+CREATE INDEX library_file_platform ON library_file(platform);
+
+CREATE INDEX library_file_key ON library_file(file_key) WHERE file_key IS NOT NULL;
+
+-- What a file was identified as. alt, arcade and disc hold JSON.
+CREATE TABLE file_identity (
+  file_id INTEGER NOT NULL PRIMARY KEY,
+  kind TEXT AS MatchKind NOT NULL,
+  dat_game TEXT,
+  dat_rom TEXT,
+  exact INTEGER AS Boolean NOT NULL,
+  alt TEXT,
+  misfile_folder TEXT,
+  misfile_reason TEXT AS MisfileReason,
+  arcade TEXT,
+  disc TEXT
+);
+
+insertRoot:
+INSERT OR IGNORE INTO library_root(ref, volume, added_at) VALUES (?, ?, ?);
+
+rootByRef:
+SELECT id, ref, volume FROM library_root WHERE ref = ?;
+
+roots:
+SELECT id, ref, volume FROM library_root ORDER BY id;
+
+deleteRootIdentities:
+DELETE FROM file_identity WHERE file_id IN (SELECT id FROM library_file WHERE root_id = ?);
+
+deleteRootFiles:
+DELETE FROM library_file WHERE root_id = ?;
+
+deleteRootScans:
+DELETE FROM folder_scan WHERE root_id = ?;
+
+deleteRoot:
+DELETE FROM library_root WHERE id = ?;
+
+insertScan:
+INSERT INTO library_scan(started_at) VALUES (?);
+
+lastInsertRowId:
+SELECT last_insert_rowid();
+
+markIdentified:
+UPDATE library_scan SET identified_at = ? WHERE id = ?;
+
+identifiedScan:
+SELECT id FROM library_scan WHERE identified_at IS NOT NULL ORDER BY id DESC LIMIT 1;
+
+-- Tracks whose sheet is about to be pruned become plain ROMs again.
+unlinkTracksOfUnseen:
+UPDATE library_file SET disc_id = NULL, kind = 'ROM'
+WHERE disc_id IN (SELECT id FROM library_file WHERE root_id = :rootId AND folder = :folder AND seen_scan != :scanId);
+
+deleteUnseenIdentities:
+DELETE FROM file_identity
+WHERE file_id IN (SELECT id FROM library_file WHERE root_id = :rootId AND folder = :folder AND seen_scan != :scanId);
+
+deleteUnseen:
+DELETE FROM library_file WHERE root_id = ? AND folder = ? AND seen_scan != ?;
+
+countIn:
+SELECT count(*) FROM library_file WHERE root_id = ? AND folder = ?;
+
+recordFolderScan:
+INSERT OR REPLACE INTO folder_scan(root_id, folder, scan_id, files, complete, error) VALUES (?, ?, ?, ?, ?, ?);
+
+selectFolderScan:
+SELECT scan_id, files, complete, error FROM folder_scan WHERE root_id = ? AND folder = ?;
+
+foldersWithFiles:
+SELECT DISTINCT folder FROM library_file WHERE root_id = ? ORDER BY folder;
+
+fileAt:
+SELECT * FROM library_file WHERE root_id = ? AND folder = ? AND rel_path = ?;
+
+fileByKey:
+SELECT * FROM library_file WHERE file_key = ? ORDER BY id LIMIT 1;
+
+allFiles:
+SELECT * FROM library_file ORDER BY root_id, folder, rel_path;
+
+filesIn:
+SELECT * FROM library_file WHERE root_id = ? AND folder = ? ORDER BY rel_path;
+
+insertFile:
+INSERT INTO library_file(root_id, folder, platform, rel_path, ref, size, modified, file_key, kind, container, fingerprint, entries, error, seen_scan)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+updateFile:
+UPDATE library_file SET platform = ?, ref = ?, size = ?, modified = ?, file_key = ?, kind = ?, container = ?, fingerprint = ?,
+  entries = ?, error = ?, seen_scan = ?
+WHERE id = ?;
+
+seen:
+UPDATE library_file SET seen_scan = ? WHERE id = ?;
+
+relocate:
+UPDATE library_file SET root_id = ?, folder = ?, platform = ?, rel_path = ?, ref = ?, seen_scan = ? WHERE id = ?;
+
+setDisc:
+UPDATE library_file SET disc_id = ?, kind = ? WHERE id = ?;
+
+populated:
+SELECT root_id, folder, platform, count(*) AS files FROM library_file
+WHERE kind IN ('ROM', 'DISC_SHEET', 'GAME_FOLDER')
+GROUP BY root_id, folder, platform
+ORDER BY root_id, folder;
+
+setIdentity:
+INSERT OR REPLACE INTO file_identity(file_id, kind, dat_game, dat_rom, exact, alt, misfile_folder, misfile_reason, arcade, disc)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+identity:
+SELECT * FROM file_identity WHERE file_id = ?;
