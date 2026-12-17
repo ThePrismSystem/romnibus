@@ -114,6 +114,15 @@ abstract class StorageContract {
     }
 
     @Test
+    fun aFileKeyIsStableAcrossARenameWhenThereIsOne() {
+        val dir = newDir()
+        val key = storage.stat(write(dir, "a.bin", bytes(3)))?.fileKey
+        val renamed = storage.rename(dir, "a.bin", "b.bin")
+        assertEquals(key, storage.stat(renamed)?.fileKey)
+        assertEquals(key, storage.list(dir).single().fileKey)
+    }
+
+    @Test
     fun renameFailsWhenTheTargetExistsAndLeavesBothFiles() {
         val dir = newDir()
         val first = bytes(4, seed = 1)
