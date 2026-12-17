@@ -118,6 +118,26 @@ class LibraryStoreTest {
     }
 
     @Test
+    fun everyChangeToTheRowsMovesTheRevisionOn() {
+        val start = store.revision()
+        val id = store.files.save(record("snes", "a.sfc"), 1)
+        val saved = store.revision()
+        store.files.seen(id, 2)
+        store.scans.finishFolder(root.id, "snes", 2, complete = true, error = null)
+        store.scans.prune(2)
+        assertEquals(saved, store.revision())
+        store.files.relocate(id, FilePlace(root.id, "sfc", "snes", "a.sfc", Ref("/roms/sfc/a.sfc")), 3)
+        val relocated = store.revision()
+        store.scans.finishFolder(root.id, "sfc", 4, complete = true, error = null)
+        store.scans.prune(4)
+        val pruned = store.revision()
+        val other = store.roots.add(Ref("/sd"), "sd")
+        store.roots.remove(other.id)
+        val revisions = listOf(start, saved, relocated, pruned, store.revision())
+        assertEquals(revisions.distinct().sorted(), revisions)
+    }
+
+    @Test
     fun pruningDeletesOnlyUnseenRowsOfFoldersWalkedInFull() {
         val seen = store.files.save(record("snes", "seen.sfc"), 1)
         val gone = store.files.save(record("snes", "gone.sfc"), 1)
@@ -197,10 +217,11 @@ class LibraryStoreTest {
         val second = store.scans.start()
         assertTrue(second > first)
         assertNull(store.scans.identified())
-        store.scans.markIdentified(first)
+        store.scans.markIdentified(first, IdentifyInputs(1, "a"))
         assertEquals(first, store.scans.identified())
-        store.scans.markIdentified(second)
+        store.scans.markIdentified(second, IdentifyInputs(2, "b"))
         assertEquals(second, store.scans.identified())
+        assertEquals(IdentifyInputs(2, "b"), store.scans.lastIdentification())
     }
 
     @Test
