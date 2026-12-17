@@ -7,6 +7,7 @@ private const val MAX_EXTENSION_LENGTH = 5
 private const val MAX_GOODTOOLS_CODES = 4
 
 private val TOKEN = Regex("""[(\[]([^)\]]*)[)\]]""")
+private val LEADING_TOKENS = Regex("""^\s*(?:[(\[][^)\]]*[)\]]\s*)+""")
 private val SCENE = Regex("""(?:([a-z0-9]{1,4})-)?([a-z0-9_]+?)(?:_v(\d+))?""")
 private val REV = Regex("""rev ([0-9a-z.]+)""", RegexOption.IGNORE_CASE)
 private val VER = Regex("""v(\d+(?:\.\d+)*)""", RegexOption.IGNORE_CASE)
@@ -147,13 +148,17 @@ private val BRACKET_FLAGS: Map<String, (DumpFlags) -> DumpFlags> =
         "t" to { f -> f.copy(trained = true) },
     )
 
-/** Parses No-Intro, GoodTools, NDS release-number, scene and bare file names. */
+/**
+ * Parses No-Intro, GoodTools, NDS release-number, scene and bare file names. The title is the text before the first
+ * tag, after any tags a name starts with, such as `[BIOS] Game Boy Advance (World)`.
+ */
 fun parseName(fileName: String): ParsedName {
     val stem = stripExtension(fileName)
     parseScene(stem)?.let { return it }
-    val cut = stem.indexOfFirst { it == '(' || it == '[' }.let { if (it < 0) stem.length else it }
-    val name = NameBuilder(stem.substring(0, cut).trim())
-    val tokens = TOKEN.findAll(stem, cut).toList()
+    val start = LEADING_TOKENS.find(stem)?.range?.let { it.last + 1 } ?: 0
+    val cut = stem.indexOfAny(charArrayOf('(', '['), start).let { if (it < 0) stem.length else it }
+    val name = NameBuilder(stem.substring(start, cut).trim())
+    val tokens = TOKEN.findAll(stem.substring(0, start)).toList() + TOKEN.findAll(stem, cut).toList()
     for (token in tokens) {
         val inner = token.groupValues[1].trim()
         if (token.value.startsWith('(')) name.paren(inner) else name.bracket(inner)

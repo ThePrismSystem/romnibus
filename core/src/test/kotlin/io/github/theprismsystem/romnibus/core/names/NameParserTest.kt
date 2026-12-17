@@ -138,4 +138,14 @@ class NameParserTest {
 
     @Test
     fun unknownTranslationCodesAreKept() = assertEquals("hun", parseName("Game (U) [T+Hun].nes").translation)
+
+    @Test
+    fun leadingTagsAreSkippedForTheTitle() {
+        val bios = parseName("[BIOS] Game Boy Advance (World)")
+        assertEquals("Game Boy Advance", bios.title)
+        assertEquals(listOf(Region.WORLD), bios.regions)
+        assertTrue("BIOS" in bios.extraTags)
+        assertEquals("Super Mario World", parseName("[Hack] Super Mario World.smc").title)
+        assertEquals("Foo", parseName("(Homebrew) Foo.sfc").title)
+    }
 }
