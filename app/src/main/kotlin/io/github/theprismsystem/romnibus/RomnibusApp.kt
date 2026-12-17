@@ -49,7 +49,7 @@ class RomnibusApp : Application() {
             RoutingSteps(
                 FileSteps(storage),
                 PackSteps(storage, UrlConnectionHttp(), dats),
-                ScanSteps(storage, library),
+                ScanSteps(storage, library, dats),
             ),
         )
     }

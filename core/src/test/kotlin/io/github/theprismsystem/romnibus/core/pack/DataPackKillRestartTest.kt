@@ -79,7 +79,7 @@ class DataPackKillRestartTest {
             RoutingSteps(
                 FileSteps(storage),
                 PackSteps(storage, FakeHttp(ASSETS), DatStore(db, clock, chunkGames = CHUNK)),
-                ScanSteps(storage, LibraryStore(db, clock)),
+                ScanSteps(storage, LibraryStore(db, clock), DatStore(db, clock)),
             ),
         )
 

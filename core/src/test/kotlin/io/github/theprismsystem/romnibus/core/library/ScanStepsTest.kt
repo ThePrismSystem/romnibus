@@ -3,12 +3,12 @@ package io.github.theprismsystem.romnibus.core.library
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import io.github.theprismsystem.romnibus.core.TestClock
 import io.github.theprismsystem.romnibus.core.dat.DatSource
+import io.github.theprismsystem.romnibus.core.dat.DatStore
+import io.github.theprismsystem.romnibus.core.dat.importText
 import io.github.theprismsystem.romnibus.core.db.RomnibusDatabase
 import io.github.theprismsystem.romnibus.core.db.openDatabase
 import io.github.theprismsystem.romnibus.core.hash.Container
 import io.github.theprismsystem.romnibus.core.hash.EntryHash
-import io.github.theprismsystem.romnibus.core.identify.Identity
-import io.github.theprismsystem.romnibus.core.identify.MatchKind
 import io.github.theprismsystem.romnibus.core.jobs.CopyStep
 import io.github.theprismsystem.romnibus.core.jobs.DeleteStep
 import io.github.theprismsystem.romnibus.core.jobs.DownloadStep
@@ -50,9 +50,11 @@ class ScanStepsTest {
     val tmp = TemporaryFolder()
 
     private val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY, Properties(), RomnibusDatabase.Schema)
-    private val library = LibraryStore(openDatabase(driver), TestClock())
+    private val db = openDatabase(driver)
+    private val library = LibraryStore(db, TestClock())
+    private val dats = DatStore(db, TestClock())
     private val storage = TestStorage(PathStorage())
-    private val steps = ScanSteps(storage, library)
+    private val steps = ScanSteps(storage, library, dats)
     private val libDir by lazy { tmp.newFolder("lib") }
     private val root by lazy { library.roots.add(Ref(libDir.path), "primary") }
     private val context = StepContext(JobId.random(), 0)
@@ -159,14 +161,14 @@ class ScanStepsTest {
             val a = file("snes/a.sfc")
             scan("snes")
             val id = row("snes", "a.sfc").id
-            library.identities.set(id, Identity(MatchKind.HASH, datGame = "A"))
+            val identity = assertNotNull(library.identities.get(id))
             val moved = File(libDir, "snes/old/a.sfc").apply { parentFile.mkdirs() }
             assertTrue(a.renameTo(moved))
             storage.opened.clear()
             scan("snes")
             assertEquals(listOf("old/a.sfc"), rows("snes").map { it.relPath })
             assertEquals(id, row("snes", "old/a.sfc").id)
-            assertEquals(Identity(MatchKind.HASH, datGame = "A"), library.identities.get(id))
+            assertEquals(identity, library.identities.get(id))
             assertEquals(listOf(moved.path), storage.opened)
         }
 
@@ -383,6 +385,20 @@ class ScanStepsTest {
         }
 
     @Test
+    fun aScanIdentifiesWhatItFound() =
+        runTest {
+            dats.importText(
+                """clrmamepro ( name "Nintendo - Super Nintendo Entertainment System" )
+                  game ( name "Game (USA)" rom ( name "Game (USA).sfc" size ${A.size} crc ${crc32(A)} ) )""",
+                DatSource.IMPORTED,
+            )
+            file("snes/whatever.sfc", A)
+            val scanId = scan("snes")
+            assertEquals("Game (USA)", library.identities.get(row("snes", "whatever.sfc").id)?.datGame)
+            assertEquals(scanId, library.scans.identified())
+        }
+
+    @Test
     fun anOlderScanResumedLaterKeepsRowsANewerScanSaw() =
         runTest {
             file("snes/a.sfc")
@@ -569,3 +585,11 @@ class ScanStepsTest {
         const val LATER = 10_000L
     }
 }
+
+private fun crc32(bytes: ByteArray) =
+    "%08x".format(
+        java.util.zip
+            .CRC32()
+            .apply { update(bytes) }
+            .value,
+    )
