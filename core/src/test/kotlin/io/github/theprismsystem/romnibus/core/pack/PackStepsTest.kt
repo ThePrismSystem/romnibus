@@ -10,10 +10,12 @@ import io.github.theprismsystem.romnibus.core.db.openDatabase
 import io.github.theprismsystem.romnibus.core.jobs.CopyStep
 import io.github.theprismsystem.romnibus.core.jobs.DeleteStep
 import io.github.theprismsystem.romnibus.core.jobs.DownloadStep
+import io.github.theprismsystem.romnibus.core.jobs.IdentifyStep
 import io.github.theprismsystem.romnibus.core.jobs.ImportDatStep
 import io.github.theprismsystem.romnibus.core.jobs.JobId
 import io.github.theprismsystem.romnibus.core.jobs.MoveStep
 import io.github.theprismsystem.romnibus.core.jobs.RenameStep
+import io.github.theprismsystem.romnibus.core.jobs.ScanFolderStep
 import io.github.theprismsystem.romnibus.core.jobs.StepContext
 import io.github.theprismsystem.romnibus.core.jobs.Volumes
 import io.github.theprismsystem.romnibus.core.jobs.tempName
@@ -180,6 +182,8 @@ class PackStepsTest {
                     RenameStep(dir, "a", "b"),
                     MoveStep(dir, "a", Ref("/t")),
                     DeleteStep(dir, "a", 1, "ab"),
+                    ScanFolderStep(1, 1, dir, "snes"),
+                    IdentifyStep(1),
                 )
             for (step in fileSteps) {
                 assertFailsWith<IllegalArgumentException> { steps.isDone(step) }

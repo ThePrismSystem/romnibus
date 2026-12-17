@@ -2,6 +2,7 @@ package io.github.theprismsystem.romnibus.core.disc
 
 import io.github.theprismsystem.romnibus.core.storage.PathStorage
 import io.github.theprismsystem.romnibus.core.storage.Ref
+import io.github.theprismsystem.romnibus.core.storage.Storage
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
 import java.io.File
@@ -77,6 +78,24 @@ class SheetResolverTest {
     fun caseDoesNotMatter() {
         val track = file("tracks/game.bin")
         assertEquals(listOf(ref(track)), resolve("FILE \"TRACKS/GAME.BIN\" BINARY\n").tracks.map { it.ref })
+    }
+
+    @Test
+    fun aCaseInsensitiveFileSystemStillGivesTheNameOnDisk() {
+        val track = file("Game (Track 1).bin")
+        // As on a FAT card or casefolded storage, a lookup in another case finds the file under the name asked for.
+        val casefolded =
+            object : Storage by PathStorage() {
+                override fun child(
+                    dir: Ref,
+                    name: String,
+                ): Ref? = Ref("${dir.id}/$name").takeIf { File(dir.id).list().orEmpty().any { it.equals(name, true) } }
+            }
+        val resolved =
+            SheetResolver(
+                casefolded,
+            ).resolve(Ref(dir.path), "Game.cue", "FILE \"game (track 1).bin\" BINARY\n".toByteArray())
+        assertEquals(listOf(ref(track)), resolved.tracks.map { it.ref })
     }
 
     @Test

@@ -83,6 +83,26 @@ data class ImportDatStep(
     val source: DatSource,
 ) : StepSpec
 
+/**
+ * Walks the platform folder [folder] under the library root [root] (row [rootId]) for scan [scanId]: reuses the stored
+ * hashes of files that haven't changed, hashes the rest and links disc tracks to their sheets.
+ */
+@Serializable
+@SerialName("scan_folder")
+data class ScanFolderStep(
+    val scanId: Long,
+    val rootId: Long,
+    val root: Ref,
+    val folder: String,
+) : StepSpec
+
+/** Ends scan [scanId]: deletes the rows its complete folder walks didn't see, then identifies the library. */
+@Serializable
+@SerialName("identify_library")
+data class IdentifyStep(
+    val scanId: Long,
+) : StepSpec
+
 /** A file that must exist with this size and SHA-1. */
 @Serializable
 data class FileCheck(

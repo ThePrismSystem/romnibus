@@ -12,6 +12,8 @@ import io.github.theprismsystem.romnibus.core.jobs.JobEngine
 import io.github.theprismsystem.romnibus.core.jobs.JobRunner
 import io.github.theprismsystem.romnibus.core.jobs.Journal
 import io.github.theprismsystem.romnibus.core.jobs.RoutingSteps
+import io.github.theprismsystem.romnibus.core.library.LibraryStore
+import io.github.theprismsystem.romnibus.core.library.ScanSteps
 import io.github.theprismsystem.romnibus.core.pack.PackSteps
 import io.github.theprismsystem.romnibus.core.pack.UrlConnectionHttp
 import io.github.theprismsystem.romnibus.core.storage.PathStorage
@@ -36,11 +38,20 @@ class RomnibusApp : Application() {
 
     val dats: DatStore by lazy { DatStore(database, Clock.systemUTC()) }
 
+    val library: LibraryStore by lazy { LibraryStore(database, Clock.systemUTC()) }
+
     /** Where data pack downloads wait for their import. Downloads are kept out of backups. */
     val packsDir: Ref by lazy { Ref(File(noBackupFilesDir, "packs").apply { mkdirs() }.path) }
 
     val engine: JobEngine by lazy {
-        JobEngine(journal, RoutingSteps(FileSteps(storage), PackSteps(storage, UrlConnectionHttp(), dats)))
+        JobEngine(
+            journal,
+            RoutingSteps(
+                FileSteps(storage),
+                PackSteps(storage, UrlConnectionHttp(), dats),
+                ScanSteps(storage, library),
+            ),
+        )
     }
 
     // A pass that fails outside a step, such as a journal write on a full disk, is logged rather

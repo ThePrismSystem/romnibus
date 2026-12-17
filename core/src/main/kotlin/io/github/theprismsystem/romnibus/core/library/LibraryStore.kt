@@ -74,9 +74,8 @@ class ScanRecords internal constructor(
     fun identified(): Long? = queries.identifiedScan().executeAsOneOrNull()
 
     /**
-     * Records that scan [scanId] went through [folder]. A [complete] walk saw every file there, so the folder's rows
-     * it didn't see are deleted first, and tracks of a deleted sheet become plain ROMs. An incomplete one deletes
-     * nothing and keeps the [error].
+     * Records that scan [scanId] walked [folder], [complete] when it saw every file there, with the files it saw. Rows
+     * it didn't see stay until [prune], so a file moved to a folder walked later can still take its row along.
      */
     fun finishFolder(
         rootId: Long,
@@ -85,14 +84,27 @@ class ScanRecords internal constructor(
         complete: Boolean,
         error: String?,
     ) = queries.transaction {
-        if (complete) {
-            queries.unlinkTracksOfUnseen(rootId, folder, scanId)
-            queries.deleteUnseenIdentities(rootId, folder, scanId)
-            queries.deleteUnseen(rootId, folder, scanId)
-        }
-        val files = queries.countIn(rootId, folder).executeAsOne()
+        val files = queries.countSeen(rootId, folder, scanId).executeAsOne()
         queries.recordFolderScan(rootId, folder, scanId, files, complete, error)
     }
+
+    /** The newest scan that saw any of [folder]'s rows, or 0 when it has none. */
+    fun lastSeen(
+        rootId: Long,
+        folder: String,
+    ): Long = queries.lastSeen(rootId, folder).executeAsOne()
+
+    /**
+     * Deletes the rows, and their identities, that neither scan [scanId] nor a newer one saw in folders it walked in
+     * full. Folders it
+     * walked only in part, or not at all, keep every row. Tracks of a deleted sheet become plain ROMs.
+     */
+    fun prune(scanId: Long) =
+        queries.transaction {
+            queries.unlinkTracksOfPruned(scanId)
+            queries.deletePrunedIdentities(scanId)
+            queries.deletePruned(scanId)
+        }
 
     fun folder(
         rootId: Long,

@@ -5,9 +5,11 @@ import io.github.theprismsystem.romnibus.core.dat.DatStore
 import io.github.theprismsystem.romnibus.core.jobs.CopyStep
 import io.github.theprismsystem.romnibus.core.jobs.DeleteStep
 import io.github.theprismsystem.romnibus.core.jobs.DownloadStep
+import io.github.theprismsystem.romnibus.core.jobs.IdentifyStep
 import io.github.theprismsystem.romnibus.core.jobs.ImportDatStep
 import io.github.theprismsystem.romnibus.core.jobs.MoveStep
 import io.github.theprismsystem.romnibus.core.jobs.RenameStep
+import io.github.theprismsystem.romnibus.core.jobs.ScanFolderStep
 import io.github.theprismsystem.romnibus.core.jobs.StepContext
 import io.github.theprismsystem.romnibus.core.jobs.StepExecutor
 import io.github.theprismsystem.romnibus.core.jobs.StepSpec
@@ -36,7 +38,7 @@ class PackSteps(
         when (spec) {
             is DownloadStep -> matches(spec.dir, spec.name, spec.size, spec.sha256)
             is ImportDatStep -> imported(spec) && storage.child(spec.dir, spec.name) == null
-            is CopyStep, is RenameStep, is MoveStep, is DeleteStep -> refuse(spec)
+            is CopyStep, is RenameStep, is MoveStep, is DeleteStep, is ScanFolderStep, is IdentifyStep -> refuse(spec)
         }
 
     // An import leaves nothing to clean up: its staging rows are what let it resume.
@@ -54,7 +56,7 @@ class PackSteps(
         when (spec) {
             is DownloadStep -> download(context, spec)
             is ImportDatStep -> import(spec)
-            is CopyStep, is RenameStep, is MoveStep, is DeleteStep -> refuse(spec)
+            is CopyStep, is RenameStep, is MoveStep, is DeleteStep, is ScanFolderStep, is IdentifyStep -> refuse(spec)
         }
     }
 

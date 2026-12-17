@@ -30,6 +30,8 @@ data class Candidate(
     val modified: Long,
     val fileKey: String?,
     val isDirectory: Boolean,
+    /** The directory holding it. */
+    val dir: Ref,
 )
 
 /** What a walk of one platform folder found. Any [errors] mean part of it couldn't be read. */
@@ -74,7 +76,7 @@ class LibraryWalker(
         val top = list(folder.ref, "", errors)
         if (top == null || top.hasNoLoad()) return FolderWalk(emptyList(), errors)
         val walk = Walk(folder.platform.extensions + systemInfoExtensions(top, errors), errors)
-        walk.visit("", top)
+        walk.visit("", folder.ref, top)
         return FolderWalk(walk.candidates.sortedBy { it.relPath }, errors)
     }
 
@@ -117,28 +119,31 @@ class LibraryWalker(
 
         fun visit(
             dir: String,
+            dirRef: Ref,
             entries: List<Entry>,
         ) {
             for (entry in entries) {
                 val relPath = if (dir.isEmpty()) entry.name else "$dir/${entry.name}"
-                if (entry.isDirectory) directory(entry, relPath) else file(entry, relPath)
+                if (entry.isDirectory) directory(entry, relPath, dirRef) else file(entry, relPath, dirRef)
             }
         }
 
         private fun directory(
             entry: Entry,
             relPath: String,
+            dirRef: Ref,
         ) {
             if (SkipRules.skipsDirectory(entry.name)) return
-            if (isGame(entry.name)) candidates += candidate(entry, relPath)
-            list(entry.ref, relPath, errors)?.takeUnless { it.hasNoLoad() }?.let { visit(relPath, it) }
+            if (isGame(entry.name)) candidates += candidate(entry, relPath, dirRef)
+            list(entry.ref, relPath, errors)?.takeUnless { it.hasNoLoad() }?.let { visit(relPath, entry.ref, it) }
         }
 
         private fun file(
             entry: Entry,
             relPath: String,
+            dirRef: Ref,
         ) {
-            if (!SkipRules.skipsFile(entry.name) && isGame(entry.name)) candidates += candidate(entry, relPath)
+            if (!SkipRules.skipsFile(entry.name) && isGame(entry.name)) candidates += candidate(entry, relPath, dirRef)
         }
 
         private fun isGame(name: String) = name.lowercase(Locale.ROOT).let { lower -> extensions.any(lower::endsWith) }
@@ -146,6 +151,7 @@ class LibraryWalker(
         private fun candidate(
             entry: Entry,
             relPath: String,
-        ) = Candidate(relPath, entry.ref, entry.size, entry.modifiedMillis, entry.fileKey, entry.isDirectory)
+            dirRef: Ref,
+        ) = Candidate(relPath, entry.ref, entry.size, entry.modifiedMillis, entry.fileKey, entry.isDirectory, dirRef)
     }
 }

@@ -41,6 +41,8 @@ data class FileRecord(
     val fingerprint: String,
     val entries: List<EntryHash>,
     val error: String?,
+    /** A CRC32 of the file's first and last bytes, or null when it wasn't read. */
+    val sample: String? = null,
 )
 
 /** A file in the library. [discId] is the sheet a TRACK belongs to. */
@@ -60,6 +62,7 @@ data class LibraryFile(
     val entries: List<EntryHash>,
     val error: String?,
     val discId: Long?,
+    val sample: String?,
 ) {
     fun hashed(): HashedFile = HashedFile(relPath.substringAfterLast('/'), container, entries, error)
 }

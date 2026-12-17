@@ -18,6 +18,8 @@ import io.github.theprismsystem.romnibus.core.jobs.Journal
 import io.github.theprismsystem.romnibus.core.jobs.RoutingSteps
 import io.github.theprismsystem.romnibus.core.jobs.SimulatedKill
 import io.github.theprismsystem.romnibus.core.jobs.Volumes
+import io.github.theprismsystem.romnibus.core.library.LibraryStore
+import io.github.theprismsystem.romnibus.core.library.ScanSteps
 import io.github.theprismsystem.romnibus.core.storage.Storage
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
@@ -77,6 +79,7 @@ class DataPackKillRestartTest {
             RoutingSteps(
                 FileSteps(storage),
                 PackSteps(storage, FakeHttp(ASSETS), DatStore(db, clock, chunkGames = CHUNK)),
+                ScanSteps(storage, LibraryStore(db, clock)),
             ),
         )
 

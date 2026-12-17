@@ -6,6 +6,8 @@ import io.github.theprismsystem.romnibus.core.dat.DatSource
 import io.github.theprismsystem.romnibus.core.dat.DatStore
 import io.github.theprismsystem.romnibus.core.db.RomnibusDatabase
 import io.github.theprismsystem.romnibus.core.db.openDatabase
+import io.github.theprismsystem.romnibus.core.library.LibraryStore
+import io.github.theprismsystem.romnibus.core.library.ScanSteps
 import io.github.theprismsystem.romnibus.core.pack.FakeHttp
 import io.github.theprismsystem.romnibus.core.pack.PackSteps
 import kotlinx.coroutines.test.runTest
@@ -31,8 +33,10 @@ class RoutingStepsTest {
         RoutingSteps(
             FileSteps(volumes.storage),
             PackSteps(volumes.storage, http, DatStore(openDatabase(driver), TestClock())),
+            ScanSteps(volumes.storage, library),
         )
     }
+    private val library by lazy { LibraryStore(openDatabase(driver), TestClock()) }
     private val context = StepContext(JobId.random(), 0)
 
     @After
@@ -78,9 +82,21 @@ class RoutingStepsTest {
                 DeleteStep(dir, "a", 1, "ab"),
                 DownloadStep(URL, 1, "ab", dir, "a"),
                 ImportDatStep(dir, "a", "ab", "A", DatSource.DATA_PACK),
+                ScanFolderStep(1, 1, dir, "snes"),
+                IdentifyStep(1),
             ).map { steps.isDone(it) }
-        assertEquals(listOf(false, false, false, true, false, false), done)
+        assertEquals(listOf(false, false, false, true, false, false, false, false), done)
     }
+
+    @Test
+    fun scanStepsGoToScanSteps() =
+        runTest {
+            val scanId = library.scans.start()
+            assertFalse(steps.isDone(IdentifyStep(scanId)))
+            steps.run(context, IdentifyStep(scanId))
+            assertTrue(steps.isDone(IdentifyStep(scanId)))
+            steps.cleanUp(context, IdentifyStep(scanId))
+        }
 
     private fun sha256(bytes: ByteArray) =
         io.github.theprismsystem.romnibus.core.dat
