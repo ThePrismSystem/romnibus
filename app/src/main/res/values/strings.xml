@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Romnibus</string>
+    <string name="jobs_channel_name">File operations</string>
+    <string name="jobs_notification_title">Working on your files</string>
 </resources>

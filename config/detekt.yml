@@ -23,3 +23,20 @@ complexity:
     # write, create file and directory, rename, move, delete, volume, free space); splitting
     # it would only scatter them. Detekt reports at the threshold, so 13 allows twelve.
     thresholdInInterfaces: 13
+
+exceptions:
+  TooGenericExceptionCaught:
+    # The job engine turns any error in a step into a failed job, so a malformed spec or a
+    # storage provider's RuntimeException can't stall the queue or crash the app on every
+    # start. JobEngine.kt is the one file that catches broadly, and it lets cancellation and
+    # Errors through. The other entries are the rule's default test excludes.
+    excludes:
+      - '**/test/**'
+      - '**/androidTest/**'
+      - '**/commonTest/**'
+      - '**/jvmTest/**'
+      - '**/androidUnitTest/**'
+      - '**/androidInstrumentedTest/**'
+      - '**/jsTest/**'
+      - '**/iosTest/**'
+      - '**/core/jobs/JobEngine.kt'

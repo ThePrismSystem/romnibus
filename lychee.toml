@@ -12,6 +12,9 @@ timeout = 30
 
 # These sites answer every automated client with a 403 challenge page, whatever the URL.
 exclude = [
+  # heldgames.com sometimes takes over 30 seconds to answer a runner, so it timed out after all
+  # four tries twice on 2026-12-17 while answering in under a second from elsewhere.
+  "^https://heldgames\\.com/",
   "^https://(www\\.)?androidauthority\\.com/",
   "^https://consolemods\\.org/",
   "^https://stackoverflow\\.com/",
