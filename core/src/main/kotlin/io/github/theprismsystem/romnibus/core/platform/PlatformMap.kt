@@ -1,0 +1,69 @@
+package io.github.theprismsystem.romnibus.core.platform
+
+import io.github.theprismsystem.romnibus.core.hash.HashRules
+import io.github.theprismsystem.romnibus.core.hash.HeaderRule
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+@Serializable
+enum class PlatformKind {
+    @SerialName("cartridge")
+    CARTRIDGE,
+
+    @SerialName("disc")
+    DISC,
+
+    @SerialName("arcade")
+    ARCADE,
+
+    @SerialName("switch")
+    SWITCH,
+
+    @SerialName("other")
+    OTHER,
+}
+
+@Serializable
+enum class ArcadeDatId {
+    @SerialName("fbneo_arcade")
+    FBNEO_ARCADE,
+
+    @SerialName("mame_current")
+    MAME_CURRENT,
+
+    @SerialName("mame_2003_plus")
+    MAME_2003_PLUS,
+
+    @SerialName("mame_2010")
+    MAME_2010,
+
+    @SerialName("mame_2016")
+    MAME_2016,
+}
+
+/** One ROM folder and what identifies its files: its DAT, header rules, pool, and ids at metadata providers. */
+@Serializable
+data class PlatformMap(
+    val folder: String,
+    val kind: PlatformKind,
+    /** The No-Intro or Redump DAT's header name. */
+    val dat: String? = null,
+    val retool: String? = null,
+    @SerialName("igdb_platform") val igdbPlatform: Int? = null,
+    @SerialName("ra_console") val raConsole: Int? = null,
+    @SerialName("ss_system") val ssSystem: Int? = null,
+    val launchbox: String? = null,
+    @SerialName("header_rule") val headerRule: HeaderRule? = null,
+    val n64: Boolean = false,
+    val gb: Boolean = false,
+    /** Arcade DATs the folder's emulators run, the default first. */
+    @SerialName("arcade_dats") val arcadeDats: List<ArcadeDatId> = emptyList(),
+    /** Extensions only this platform's files use, so a file with one elsewhere is misfiled. */
+    @SerialName("exclusive_exts") val exclusiveExts: List<String> = emptyList(),
+    /** Folders that hold the same hardware's games, such as snes, sfc and snesna, share a pool. */
+    val pool: String? = null,
+) {
+    val hashRules: HashRules get() = HashRules(headerRule, n64, gb)
+
+    fun samePool(other: PlatformMap): Boolean = folder == other.folder || (pool != null && pool == other.pool)
+}
