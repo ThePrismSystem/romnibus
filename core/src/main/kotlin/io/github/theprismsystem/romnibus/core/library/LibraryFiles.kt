@@ -118,7 +118,7 @@ class LibraryFiles internal constructor(
 
 private val ENTRIES = ListSerializer(EntryHash.serializer())
 
-private fun Library_file.toFile() =
+internal fun Library_file.toFile() =
     LibraryFile(
         id,
         root_id,

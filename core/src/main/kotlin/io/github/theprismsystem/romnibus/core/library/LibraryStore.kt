@@ -16,6 +16,7 @@ class LibraryStore(
     val scans = ScanRecords(db, clock)
     val files = LibraryFiles(db)
     val identities = FileIdentities(db)
+    val reads = LibraryReads(db)
 
     private val queries = db.libraryQueries
 
