@@ -15,6 +15,8 @@ import io.github.theprismsystem.romnibus.core.jobs.StepExecutor
 import io.github.theprismsystem.romnibus.core.jobs.StepSpec
 import io.github.theprismsystem.romnibus.core.platform.Platforms
 import io.github.theprismsystem.romnibus.core.storage.Storage
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 /**
  * Runs a scan's steps. A folder step is done once its folder records the step's scan; the scan's last step is done
@@ -53,8 +55,9 @@ class ScanSteps(
             is ScanFolderStep -> scanFolder(spec)
             is IdentifyStep -> {
                 library.scans.prune(spec.scanId)
-                identifier.identifyAll()
-                library.scans.markIdentified(spec.scanId)
+                val active = currentCoroutineContext()
+                val inputs = identifier.update(library.scans.lastIdentification()) { active.ensureActive() }
+                library.scans.markIdentified(spec.scanId, inputs)
             }
             is CopyStep, is RenameStep, is MoveStep, is DeleteStep, is DownloadStep, is ImportDatStep -> refuse(spec)
         }

@@ -62,7 +62,16 @@ CREATE TABLE library_root (
 CREATE TABLE library_scan (
   id INTEGER NOT NULL PRIMARY KEY,
   started_at INTEGER NOT NULL,
-  identified_at INTEGER
+  identified_at INTEGER,
+  identified_revision INTEGER,
+  identified_dats TEXT
+);
+
+-- The library's revision moves on with every write that adds, moves, links or deletes a file row, so
+-- a scan that changed nothing, with the same DATs in use, can skip identifying the library again.
+CREATE TABLE library_state (
+  id INTEGER NOT NULL PRIMARY KEY CHECK (id = 0),
+  revision INTEGER NOT NULL
 );
 
 CREATE TABLE folder_scan (
