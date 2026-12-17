@@ -1,6 +1,6 @@
 # Romnibus design
 
-Date: 2026-12-16. Status: draft for review. Research: [`docs/research/2026-12-16-feature-research.md`](../../research/2026-12-16-feature-research.md).
+Date: 2026-12-16. Status: approved 2026-12-16. Research: [`docs/research/2026-12-16-feature-research.md`](../../research/2026-12-16-feature-research.md).
 
 ## Intent
 
