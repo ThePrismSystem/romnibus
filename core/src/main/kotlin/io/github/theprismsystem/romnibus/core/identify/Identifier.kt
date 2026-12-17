@@ -93,23 +93,28 @@ class Identifier(
         }
     }
 
+    private fun stem(name: String) = name.substringAfterLast('/').substringBeforeLast('.')
+
     private fun foreignFolder(
         datName: String,
         platform: PlatformMap,
     ): String? = Platforms.forDat(datName)?.takeUnless { platform.samePool(Platforms.all.getValue(it)) }
 
-    /** The file's name, then for an archive its main entry's name, looked up by title in the platform's DAT. */
+    /**
+     * The file's name, then for an archive its main entry's name, looked up in the platform's DAT: first as a whole
+     * game name, which keeps the region and disc, then by title.
+     */
     private fun byName(
         file: HashedFile,
         main: EntryHash?,
         platform: PlatformMap,
     ): Identity {
         val inner = main?.name.takeIf { file.container != Container.RAW }
+        val names = listOfNotNull(file.name, inner)
         val game =
             platform.dat?.let { dat ->
-                listOfNotNull(file.name, inner).firstNotNullOfOrNull {
-                    dats.gameByTitle(dat, normalizeTitle(parseName(it).title))
-                }
+                names.firstNotNullOfOrNull { dats.gameByName(dat, stem(it))?.name }
+                    ?: names.firstNotNullOfOrNull { dats.gameByTitle(dat, normalizeTitle(parseName(it).title)) }
             }
         return when {
             game != null -> Identity(MatchKind.NAME, game)

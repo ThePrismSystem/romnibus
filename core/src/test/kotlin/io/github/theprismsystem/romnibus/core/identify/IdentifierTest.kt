@@ -234,6 +234,27 @@ class IdentifierTest {
     }
 
     @Test
+    fun aNameMatchKeepsRegionAndDisc() {
+        // Every disc and region of a game shares one title, so only the whole name tells them apart.
+        val discs =
+            listOf("Europe", "USA").flatMap { region ->
+                (1..3).map { disc ->
+                    val name = "Final Fantasy VII ($region) (Disc $disc)"
+                    """game ( name "$name" rom ( name "$name.bin" size 2352 crc ${"%08x".format(disc)} ) )"""
+                }
+            }
+        import("""clrmamepro ( name "Sony - PlayStation" ) ${discs.joinToString(" ")}""")
+        val chd =
+            HashedFile(
+                "Final Fantasy VII (USA) (Disc 2).chd",
+                Container.CHD,
+                listOf(EntryHash("Final Fantasy VII (USA) (Disc 2).chd", 2352, null, sha1 = "5a".repeat(20))),
+                null,
+            )
+        assertEquals("Final Fantasy VII (USA) (Disc 2)", identify("psx", chd).datGame)
+    }
+
+    @Test
     fun switchIsUnhashed() {
         val id = identify("switch", file("Some Game [0100ABCD12340000][v0].nsp"))
         assertEquals(MatchKind.UNHASHED, id.kind)
