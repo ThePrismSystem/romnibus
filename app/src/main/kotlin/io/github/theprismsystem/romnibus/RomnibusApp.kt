@@ -2,6 +2,7 @@ package io.github.theprismsystem.romnibus
 
 import android.app.Application
 import android.os.storage.StorageManager
+import android.util.Log
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
 import io.github.theprismsystem.romnibus.core.db.RomnibusDatabase
 import io.github.theprismsystem.romnibus.core.db.openDatabase
@@ -11,6 +12,7 @@ import io.github.theprismsystem.romnibus.core.jobs.JobRunner
 import io.github.theprismsystem.romnibus.core.jobs.Journal
 import io.github.theprismsystem.romnibus.core.storage.PathStorage
 import io.github.theprismsystem.romnibus.core.storage.Storage
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import java.time.Clock
@@ -24,7 +26,16 @@ class RomnibusApp : Application() {
 
     val engine: JobEngine by lazy { JobEngine(journal, FileSteps(storage)) }
 
-    val jobRunner: JobRunner by lazy { JobRunner(engine, CoroutineScope(SupervisorJob())) }
+    // A pass that fails outside a step, such as a journal write on a full disk, is logged rather
+    // than crashing the app; the service stops, and the next open tries again.
+    val jobRunner: JobRunner by lazy {
+        val logFailure = CoroutineExceptionHandler { _, error -> Log.e(TAG, "The job queue stopped", error) }
+        JobRunner(engine, CoroutineScope(SupervisorJob() + logFailure))
+    }
+
+    private companion object {
+        const val TAG = "Romnibus"
+    }
 
     private val storage: Storage by lazy {
         val storageManager = getSystemService(StorageManager::class.java)

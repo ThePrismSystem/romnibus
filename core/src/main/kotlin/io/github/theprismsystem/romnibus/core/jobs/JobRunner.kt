@@ -1,5 +1,6 @@
 package io.github.theprismsystem.romnibus.core.jobs
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -39,7 +40,7 @@ class JobRunner(
         // A stopped pass may still be inside a step it can't be interrupted in. Reconciling
         // before it ends would clean up and requeue work it's still doing.
         val previous = stopped
-        pass =
+        val started =
             scope.launch(dispatcher) {
                 previous?.join()
                 engine.reconcile()
@@ -47,6 +48,12 @@ class JobRunner(
                     engine.runQueued()
                 } while (goesAgain(coroutineContext.job))
             }
+        pass = started
+        // A pass that fails outside a step (a journal write on a full disk, say) ends like one
+        // that ran out of work, so a later start can begin again. The error goes to the scope.
+        started.invokeOnCompletion { cause ->
+            if (cause != null && cause !is CancellationException) endAfterFailure(started)
+        }
     }
 
     /**
@@ -71,17 +78,24 @@ class JobRunner(
         var idle: (() -> Unit)? = null
         val again =
             synchronized(this) {
-                val current = pass === self
-                val again = current && startedDuringPass
-                startedDuringPass = startedDuringPass && !again
-                if (current && !again) {
-                    pass = null
-                    running.value = false
-                    idle = onIdle
-                }
+                val again = pass === self && startedDuringPass
+                if (again) startedDuringPass = false else idle = end(self)
                 again
             }
         idle?.invoke()
         return again
+    }
+
+    private fun endAfterFailure(self: Job) {
+        synchronized(this) { end(self) }?.invoke()
+    }
+
+    /** Ends [self] if it's still the current pass, and returns its onIdle. Call it holding the lock. */
+    private fun end(self: Job): (() -> Unit)? {
+        if (pass !== self) return null
+        pass = null
+        startedDuringPass = false
+        running.value = false
+        return onIdle
     }
 }
