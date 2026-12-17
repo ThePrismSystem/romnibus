@@ -14,11 +14,21 @@ CREATE TABLE library_root (
   added_at INTEGER NOT NULL
 );
 
--- One row per scan. identified_at is set when the scan's identify step finishes.
+-- One row per scan. identified_at is set when the scan's identify step finishes, with the library
+-- revision and the DATs in use it identified from.
 CREATE TABLE library_scan (
   id INTEGER NOT NULL PRIMARY KEY,
   started_at INTEGER NOT NULL,
-  identified_at INTEGER
+  identified_at INTEGER,
+  identified_revision INTEGER,
+  identified_dats TEXT
+);
+
+-- The library's revision moves on with every write that adds, moves, links or deletes a file row, so
+-- a scan that changed nothing, with the same DATs in use, can skip identifying the library again.
+CREATE TABLE library_state (
+  id INTEGER NOT NULL PRIMARY KEY CHECK (id = 0),
+  revision INTEGER NOT NULL
 );
 
 -- The last scan of each platform folder under a root, and whether its walk finished.
@@ -108,7 +118,19 @@ lastInsertRowId:
 SELECT last_insert_rowid();
 
 markIdentified:
-UPDATE library_scan SET identified_at = ? WHERE id = ?;
+UPDATE library_scan SET identified_at = ?, identified_revision = ?, identified_dats = ? WHERE id = ?;
+
+lastIdentification:
+SELECT identified_revision, identified_dats FROM library_scan
+WHERE identified_at IS NOT NULL ORDER BY id DESC LIMIT 1;
+
+-- Written without UPSERT, which the SQLite in Android 10 lacks.
+bumpRevision:
+INSERT OR REPLACE INTO library_state(id, revision)
+VALUES (0, coalesce((SELECT revision FROM library_state WHERE id = 0), 0) + 1);
+
+revision:
+SELECT revision FROM library_state WHERE id = 0;
 
 identifiedScan:
 SELECT id FROM library_scan WHERE identified_at IS NOT NULL ORDER BY id DESC LIMIT 1;
@@ -120,6 +142,10 @@ lastSeen:
 SELECT coalesce(max(seen_scan), 0) FROM library_file WHERE root_id = ? AND folder = ?;
 
 -- Pruning: rows a scan didn't see in the folders it walked in full. Tracks of a pruned sheet become plain ROMs.
+countPruned:
+SELECT count(*) FROM library_file f JOIN folder_scan s ON s.root_id = f.root_id AND s.folder = f.folder
+WHERE s.scan_id = :scanId AND s.complete = 1 AND f.seen_scan < :scanId;
+
 unlinkTracksOfPruned:
 UPDATE library_file SET disc_id = NULL, kind = 'ROM'
 WHERE disc_id IN (

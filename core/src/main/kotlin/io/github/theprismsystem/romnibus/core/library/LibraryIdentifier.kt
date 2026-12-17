@@ -9,10 +9,18 @@ import io.github.theprismsystem.romnibus.core.identify.MatchKind
 import io.github.theprismsystem.romnibus.core.identify.Misfile
 import io.github.theprismsystem.romnibus.core.identify.MisfileReason
 import io.github.theprismsystem.romnibus.core.identify.arcadeOverlaps
+import io.github.theprismsystem.romnibus.core.identify.chooseArcadeDat
 import io.github.theprismsystem.romnibus.core.identify.crossFolderGbDuplicates
 import io.github.theprismsystem.romnibus.core.platform.PlatformKind
 import io.github.theprismsystem.romnibus.core.platform.PlatformMap
 import io.github.theprismsystem.romnibus.core.platform.Platforms
+import io.github.theprismsystem.romnibus.core.storage.Hashing
+
+/** What the library was identified from: its rows' revision and a digest of the DATs in use. */
+data class IdentifyInputs(
+    val revision: Long,
+    val dats: String,
+)
 
 /**
  * Identifies every file in the library from its stored hashes against the DATs in use, so a new DAT re-identifies the
@@ -25,15 +33,31 @@ class LibraryIdentifier(
     private val identifier = Identifier(dats)
     private val discs = DiscIdentifier(dats)
 
-    fun identifyAll() {
+    /**
+     * Identifies the library again unless its rows and the DATs in use are what they were at [last], and gives what it
+     * identified from. [ensureActive] runs between files, so a cancelled step stops early and stores nothing.
+     */
+    fun update(
+        last: IdentifyInputs?,
+        ensureActive: () -> Unit = {},
+    ): IdentifyInputs {
+        val inputs = IdentifyInputs(library.revision(), datsInUse())
+        if (inputs != last) identifyAll(ensureActive)
+        return inputs
+    }
+
+    fun identifyAll(ensureActive: () -> Unit = {}) {
         val files = library.files.all()
         val tracks = files.filter { it.kind == FileKind.TRACK }.groupBy { it.discId }
-        val matchers = mutableMapOf<String, ArcadeMatcher?>()
+        val folders = files.groupBy { it.rootId to it.folder }
+        val matchers = mutableMapOf<Pair<Long, String>, ArcadeMatcher?>()
         val identities =
             files
                 .mapNotNull { file ->
+                    ensureActive()
                     val platform = Platforms.all[file.platform] ?: return@mapNotNull null
-                    val matcher = matchers.getOrPut(platform.folder) { matcherFor(platform) }
+                    val folder = file.rootId to file.folder
+                    val matcher = matchers.getOrPut(folder) { matcherFor(platform, folders.getValue(folder)) }
                     identify(file, platform, tracks[file.id].orEmpty(), matcher)?.let { file.id to it }
                 }.toMap()
         val crossFolder = crossFolder(files, identities)
@@ -60,12 +84,31 @@ class LibraryIdentifier(
             FileKind.TRACK, FileKind.PLAYLIST, FileKind.GAME_FOLDER -> null
         }
 
-    // The first of the platform's arcade DATs that's installed.
-    private fun matcherFor(platform: PlatformMap): ArcadeMatcher? =
-        platform.arcadeDats
-            .takeIf { platform.kind == PlatformKind.ARCADE }
-            ?.firstOrNull { dats.active(it.datName) != null }
-            ?.let { ArcadeMatcher(dats, it.datName) }
+    // Of the platform's arcade DATs that are installed, the one that runs most of the folder's sets. Matching is the
+    // slow part, so the sets are counted on a sample spread across the folder.
+    private fun matcherFor(
+        platform: PlatformMap,
+        folder: List<LibraryFile>,
+    ): ArcadeMatcher? {
+        if (platform.kind != PlatformKind.ARCADE) return null
+        val installed =
+            platform.arcadeDats
+                .filter { dats.active(it.datName) != null }
+                .map { it to ArcadeMatcher(dats, it.datName) }
+        val roms = folder.filter { it.kind == FileKind.ROM }
+        val step = roms.size / ARCADE_SAMPLE + 1
+        val chosen = chooseArcadeDat(roms.filterIndexed { i, _ -> i % step == 0 }.map { it.hashed() }, installed)
+        return installed.firstOrNull { it.first == chosen }?.second
+    }
+
+    private fun datsInUse() =
+        Hashing.sha256(
+            dats
+                .dats()
+                .sortedBy { it.name }
+                .joinToString("\n") { "${it.name}=${it.sha256}" }
+                .byteInputStream(),
+        )
 
     /** A sheet's tracks, by path, against the platform's DAT in use; with no hash match, the sheet's name. */
     private fun disc(
@@ -95,8 +138,10 @@ class LibraryIdentifier(
         // An overlap is between folders under one root; the same folder name under two roots is one place to the user.
         val arcade =
             files
-                .mapNotNull { file -> identities[file.id]?.arcade?.let { Triple(file, file.folder, it.set) } }
-                .groupBy { (file, _, _) -> file.rootId }
+                .mapNotNull { file ->
+                    // A BIOS set such as neogeo.zip belongs in every folder whose games need it.
+                    identities[file.id]?.arcade?.takeUnless { it.isBios }?.let { Triple(file, file.folder, it.set) }
+                }.groupBy { (file, _, _) -> file.rootId }
                 .flatMap { (_, sets) -> arcadeOverlaps(sets.groupBy({ it.second }, { it.first.id to it.third })) }
         return (gb + arcade).toMap()
     }
@@ -115,5 +160,6 @@ class LibraryIdentifier(
     private companion object {
         const val GB = "gb"
         const val GBC = "gbc"
+        const val ARCADE_SAMPLE = 200
     }
 }

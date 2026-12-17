@@ -9,6 +9,8 @@ import io.github.theprismsystem.romnibus.core.db.RomnibusDatabase
 import io.github.theprismsystem.romnibus.core.db.openDatabase
 import io.github.theprismsystem.romnibus.core.hash.Container
 import io.github.theprismsystem.romnibus.core.hash.EntryHash
+import io.github.theprismsystem.romnibus.core.identify.Identity
+import io.github.theprismsystem.romnibus.core.identify.MatchKind
 import io.github.theprismsystem.romnibus.core.jobs.CopyStep
 import io.github.theprismsystem.romnibus.core.jobs.DeleteStep
 import io.github.theprismsystem.romnibus.core.jobs.DownloadStep
@@ -26,6 +28,9 @@ import io.github.theprismsystem.romnibus.core.storage.PathStorage
 import io.github.theprismsystem.romnibus.core.storage.Ref
 import io.github.theprismsystem.romnibus.core.storage.Storage
 import io.github.theprismsystem.romnibus.core.storage.StorageException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Rule
@@ -460,6 +465,86 @@ class ScanStepsTest {
             File(libDir, "snes").writeText("not a folder")
             scan("snes")
             assertEquals(emptyList(), rows("snes"))
+        }
+
+    @Test
+    fun tracksThePlatformDoesNotListAreLinkedToTheirSheet() =
+        runTest {
+            file(
+                "dreamcast/Game.gdi",
+                "3\n1 0 4 2352 track01.bin 0\n2 600 0 2352 track02.raw 0\n3 45000 4 2352 track03.bin 0\n".toByteArray(),
+            )
+            file("dreamcast/track01.bin")
+            file("dreamcast/track02.raw")
+            file("dreamcast/track03.bin")
+            file("pcenginecd/Game.cue", cue("Game.bin"))
+            file("pcenginecd/Game.bin")
+            scan("dreamcast", "pcenginecd")
+            val sheet = row("dreamcast", "Game.gdi")
+            assertEquals(
+                listOf("track01.bin", "track02.raw", "track03.bin"),
+                rows("dreamcast").filter { it.kind == FileKind.TRACK && it.discId == sheet.id }.map { it.relPath },
+            )
+            assertEquals(row("pcenginecd", "Game.cue").id, row("pcenginecd", "Game.bin").discId)
+        }
+
+    @Test
+    fun aDiscMovedIntoADiscPlatformIsReadAsADisc() =
+        runTest {
+            val sheet = file("megadrive/Game.cue", cue("Game.bin"))
+            val track = file("megadrive/Game.bin", ByteArray(5000) { it.toByte() })
+            scan("megadrive")
+            File(libDir, "segacd").mkdirs()
+            assertTrue(sheet.renameTo(File(libDir, "segacd/Game.cue")))
+            assertTrue(track.renameTo(File(libDir, "segacd/Game.bin")))
+            scan("megadrive", "segacd")
+            assertEquals(FileKind.DISC_SHEET, row("segacd", "Game.cue").kind)
+            assertEquals(row("segacd", "Game.cue").id, row("segacd", "Game.bin").discId)
+        }
+
+    @Test
+    fun anUnchangedRescanDoesNotIdentifyAgain() =
+        runTest {
+            file("snes/a.sfc", A)
+            scan("snes")
+            val id = row("snes", "a.sfc").id
+            library.identities.set(id, Identity(MatchKind.NAME, datGame = "Kept"))
+            scan("snes")
+            assertEquals("Kept", library.identities.get(id)?.datGame)
+        }
+
+    @Test
+    fun aNewDatOrAChangedFileIdentifiesAgain() =
+        runTest {
+            file("snes/a.sfc", A)
+            scan("snes")
+            val id = row("snes", "a.sfc").id
+            library.identities.set(id, Identity(MatchKind.NAME, datGame = "Stale"))
+            dats.importText(
+                """clrmamepro ( name "Nintendo - Super Nintendo Entertainment System" )
+                  game ( name "Game (USA)" rom ( name "Game (USA).sfc" size ${A.size} crc ${crc32(A)} ) )""",
+                DatSource.IMPORTED,
+            )
+            scan("snes")
+            assertEquals("Game (USA)", library.identities.get(id)?.datGame)
+            library.identities.set(id, Identity(MatchKind.NAME, datGame = "Stale"))
+            file("snes/b.sfc")
+            scan("snes")
+            assertEquals("Game (USA)", library.identities.get(id)?.datGame)
+        }
+
+    @Test
+    fun aCancelledIdentifyStepStoresNothing() =
+        runTest {
+            file("snes/a.sfc", A)
+            val scanId = library.scans.start()
+            steps.run(context, ScanFolderStep(scanId, root.id, root.ref, "snes"))
+            launch {
+                currentCoroutineContext().job.cancel()
+                steps.run(context, IdentifyStep(scanId))
+            }.join()
+            assertNull(library.identities.get(row("snes", "a.sfc").id))
+            assertNull(library.scans.identified())
         }
 
     @Test

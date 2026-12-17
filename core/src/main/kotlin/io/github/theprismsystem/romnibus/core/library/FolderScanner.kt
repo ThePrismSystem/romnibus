@@ -114,6 +114,8 @@ internal class FolderScanner(
         candidate.fileKey
             ?.let(library.files::byKey)
             ?.takeIf { it.sample != null && sameFile(it, candidate) }
+            // A row moves only as what it is: a cue moved into a disc platform is read again, as a sheet.
+            ?.takeIf { it.kind == kindOf(candidate) || it.kind == FileKind.TRACK && kindOf(candidate) == FileKind.ROM }
             ?.takeIf {
                 storage.stat(it.ref) == null &&
                     FileSample.of(storage, candidate.ref, candidate.size) == it.sample

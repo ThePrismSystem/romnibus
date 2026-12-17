@@ -68,14 +68,18 @@ class LibraryWalker(
     /**
      * Every file below [folder] with one of its platform's extensions, or one its `systeminfo.txt` adds, by path. A
      * directory holding `noload.txt` is left out with everything in it. A directory named with one of those extensions,
-     * which ES-DE shows as one game, is a candidate too, and is walked as well: it may hold a disc set's files. A
+     * which ES-DE shows as one game, is a candidate too, and is walked as well: it may hold a disc set's files. On a
+     * platform that uses cue or GDI sheets, track files count too, since frontends launch the sheet and often leave its
+     * tracks off the list. A
      * directory that can't be listed is noted in the errors, and the walk goes on.
      */
     fun walk(folder: PlatformFolder): FolderWalk {
         val errors = mutableListOf<String>()
         val top = list(folder.ref, "", errors)
         if (top == null || top.hasNoLoad()) return FolderWalk(emptyList(), errors)
-        val walk = Walk(folder.platform.extensions + systemInfoExtensions(top, errors), errors)
+        val sheets = folder.platform.kind == PlatformKind.DISC && SHEETS.any { it in folder.platform.extensions }
+        val tracks = if (sheets) TRACK_EXTENSIONS else emptyList()
+        val walk = Walk(folder.platform.extensions + systemInfoExtensions(top, errors) + tracks, errors)
         walk.visit("", folder.ref, top)
         return FolderWalk(walk.candidates.sortedBy { it.relPath }, errors)
     }
@@ -153,5 +157,12 @@ class LibraryWalker(
             relPath: String,
             dirRef: Ref,
         ) = Candidate(relPath, entry.ref, entry.size, entry.modifiedMillis, entry.fileKey, entry.isDirectory, dirRef)
+    }
+
+    private companion object {
+        val SHEETS = listOf(".cue", ".gdi")
+
+        // What a cue or GDI sheet names as tracks.
+        val TRACK_EXTENSIONS = listOf(".bin", ".raw", ".img", ".iso", ".wav")
     }
 }

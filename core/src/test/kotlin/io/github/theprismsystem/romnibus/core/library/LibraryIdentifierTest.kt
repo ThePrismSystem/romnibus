@@ -81,6 +81,25 @@ class LibraryIdentifierTest {
     }
 
     @Test
+    fun anArcadeFolderUsesTheInstalledDatThatRunsMostOfItsSets() {
+        import(MAME_2003_PLUS, FBNEO)
+        val id = save("mame", "sf2.zip", EntryHash("sf2.bin", 16, "aaaaaaaa"))
+        identifier.identifyAll()
+        assertEquals("sf2", identity(id).arcade?.set)
+    }
+
+    @Test
+    fun aBiosInTwoArcadeFoldersIsNotAnOverlap() {
+        import(FBNEO_BIOS)
+        val neogeo = save("neogeo", "neogeo.zip", EntryHash("sp-s2.sp1", 16, "bbbbbbbb"))
+        val fbneo = save("fbneo", "neogeo.zip", EntryHash("sp-s2.sp1", 16, "bbbbbbbb"))
+        identifier.identifyAll()
+        assertEquals(true, identity(neogeo).arcade?.isBios)
+        assertNull(identity(neogeo).misfile)
+        assertNull(identity(fbneo).misfile)
+    }
+
+    @Test
     fun aSetInTwoArcadeFoldersIsAnOverlap() {
         import(FBNEO, MAME)
         val fbneo = save("fbneo", "sf2.zip", EntryHash("sf2.bin", 16, "aaaaaaaa"))
@@ -175,6 +194,14 @@ class LibraryIdentifierTest {
         const val FBNEO =
             """clrmamepro ( name "FinalBurn Neo - Arcade Games" )
   game ( name "sf2" description "Street Fighter II" year "1991" manufacturer "Capcom" rom ( name "sf2.bin" size 16 crc aaaaaaaa ) )
+"""
+        const val MAME_2003_PLUS =
+            """clrmamepro ( name "MAME 2003-Plus" )
+  game ( name "oldset" description "Old" year "1990" manufacturer "X" rom ( name "o.bin" size 16 crc 11111111 ) )
+"""
+        const val FBNEO_BIOS =
+            """clrmamepro ( name "FinalBurn Neo - Arcade Games" )
+  resource ( name "neogeo" description "Neo Geo" rom ( name "sp-s2.sp1" size 16 crc bbbbbbbb ) )
 """
         const val MAME =
             """clrmamepro ( name "MAME" )
