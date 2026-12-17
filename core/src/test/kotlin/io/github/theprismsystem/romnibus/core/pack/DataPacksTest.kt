@@ -124,6 +124,35 @@ class DataPacksTest {
         assertTrue(DataPacks.pending(manifest(cloneList), emptyList(), listOf("snes")).isEmpty())
     }
 
+    private fun release(vararg files: PackFile) = PackRelease("data-2026.12.21", manifest(*files), emptyMap())
+
+    @Test
+    fun noReleaseIsUpToDate() {
+        assertEquals(PackCheck.UpToDate, DataPacks.check(null, emptyList(), listOf("snes")))
+    }
+
+    @Test
+    fun aReleaseWithNothingPendingIsUpToDate() {
+        assertEquals(PackCheck.UpToDate, DataPacks.check(release(file(SNES)), emptyList(), listOf("psx")))
+    }
+
+    @Test
+    fun aReleaseWithPendingFilesIsAvailable() {
+        val release = release(file(SNES), file(PSX))
+        assertEquals(
+            PackCheck.Available(release, listOf(file(SNES))),
+            DataPacks.check(release, emptyList(), listOf("snes")),
+        )
+    }
+
+    @Test
+    fun checkReadsRommAndOddlyCasedFolderNames() {
+        val lynx = "Atari - Lynx"
+        val release = release(file(SNES), file(lynx))
+        val check = DataPacks.check(release, emptyList(), listOf("SNES", "lynx", "not-a-platform"))
+        assertEquals(listOf(SNES, lynx), (check as PackCheck.Available).files.map { it.name })
+    }
+
     @Test
     fun arcadeDatNamesAreDistinct() {
         val names = ArcadeDatId.entries.map { it.datName }

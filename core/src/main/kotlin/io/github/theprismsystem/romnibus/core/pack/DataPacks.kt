@@ -66,6 +66,20 @@ object DataPacks {
         }
     }
 
+    /**
+     * What [release], the newest pack or null when none is published, has for the library's [folders], named as
+     * ES-DE or RomM names them. A folder no platform has is left out.
+     */
+    fun check(
+        release: PackRelease?,
+        installed: List<DatInfo>,
+        folders: Collection<String>,
+    ): PackCheck {
+        if (release == null) return PackCheck.UpToDate
+        val files = pending(release.manifest, installed, folders.mapNotNull { Platforms.forFolder(it)?.folder })
+        return if (files.isEmpty()) PackCheck.UpToDate else PackCheck.Available(release, files)
+    }
+
     private fun PlatformMap.wants(name: String) = ownsDat(name) || arcadeDats.any { it.datName == name }
 
     /** [name] and every other name of the platforms that own it. */
