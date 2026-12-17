@@ -191,6 +191,66 @@ class PlatformsTest {
         for (folder in listOf("androidapps", "kodi", "steam")) assertEquals(PlatformKind.APPS, platform(folder).kind)
     }
 
+    @Test
+    fun everyDatIsALibretroDatOrKnownOfficialOnly() {
+        val libretro = names("/libretro-dats.txt").toSet()
+        // DATs only the official No-Intro or Redump packs carry, each with where it comes from. None yet.
+        val officialOnly = emptySet<String>()
+        val unknown =
+            Platforms.all.values
+                .mapNotNull { it.dat }
+                .filterNot { it in libretro || it in officialOnly }
+        assertEquals(emptyList<String>(), unknown.distinct())
+    }
+
+    @Test
+    fun aDatBelongsToOnePool() {
+        for ((dat, users) in Platforms.all.values
+            .filter { it.dat != null }
+            .groupBy { it.dat }) {
+            for (other in users) assertTrue(users.first().samePool(other), "$dat: ${users.map { it.folder }}")
+        }
+    }
+
+    @Test
+    fun newSystemsHaveTheirIds() {
+        val pokemini = platform("pokemini")
+        assertEquals(listOf(166, 24, 211), listOf(pokemini.igdbPlatform, pokemini.raConsole, pokemini.ssSystem))
+        assertEquals("Nintendo - Pokemon Mini", pokemini.dat)
+        val wonderswan = platform("wonderswan")
+        assertEquals(listOf(57, 53, 45), listOf(wonderswan.igdbPlatform, wonderswan.raConsole, wonderswan.ssSystem))
+        assertEquals("Bandai - WonderSwan", wonderswan.dat)
+        val pcfx = platform("pcfx")
+        assertEquals(listOf(274, 49, 72), listOf(pcfx.igdbPlatform, pcfx.raConsole, pcfx.ssSystem))
+        assertEquals("NEC - PC-FX", pcfx.dat)
+        val threeDo = platform("3do")
+        assertEquals(listOf(50, 43, 29), listOf(threeDo.igdbPlatform, threeDo.raConsole, threeDo.ssSystem))
+        assertEquals("3DO Interactive Multiplayer", threeDo.launchbox)
+        assertEquals(75, platform("naomi").ssSystem)
+        assertEquals("Sega Naomi", platform("naomi").launchbox)
+    }
+
+    @Test
+    fun forDatReadsOfficialNames() {
+        assertEquals("tg16", Platforms.forDat("NEC - PC Engine - TurboGrafx-16"))
+        assertEquals("segacd", Platforms.forDat("Sega - Mega CD & Sega CD"))
+        assertTrue(platform("pcengine").ownsDat("NEC - PC Engine - TurboGrafx 16"))
+        assertTrue(platform("pcengine").ownsDat("NEC - PC Engine - TurboGrafx-16"))
+        assertFalse(platform("pcengine").ownsDat("Nintendo - Game Boy"))
+    }
+
+    @Test
+    fun aliasesDifferFromTheDat() {
+        val owners = Platforms.all.values.flatMap { p -> (listOfNotNull(p.dat) + p.datAliases).map { it to p } }
+        for (platform in Platforms.all.values) {
+            assertFalse(platform.dat in platform.datAliases, platform.folder)
+            for (alias in platform.datAliases) {
+                val others = owners.filter { (name, owner) -> name == alias && !owner.samePool(platform) }
+                assertEquals(emptyList<String>(), others.map { it.second.folder }, "${platform.folder}: $alias")
+            }
+        }
+    }
+
     private fun names(resource: String): List<String> =
         checkNotNull(javaClass.getResourceAsStream(resource)) { "$resource is missing" }
             .bufferedReader()

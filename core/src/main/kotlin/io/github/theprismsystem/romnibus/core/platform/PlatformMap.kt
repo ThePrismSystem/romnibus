@@ -60,8 +60,10 @@ data class PlatformMap(
     val extensions: List<String> = emptyList(),
     /** RomM's slug for the platform, or null when RomM has none. */
     val romm: String? = null,
-    /** The No-Intro or Redump DAT's header name. */
+    /** The header name of the platform's DAT in libretro-database, which ships in data packs. */
     val dat: String? = null,
+    /** The official No-Intro or Redump names of the same DAT, where they differ from libretro's. */
+    @SerialName("dat_aliases") val datAliases: List<String> = emptyList(),
     val retool: String? = null,
     @SerialName("igdb_platform") val igdbPlatform: Int? = null,
     @SerialName("ra_console") val raConsole: Int? = null,
@@ -78,6 +80,9 @@ data class PlatformMap(
     val pool: String? = null,
 ) {
     val hashRules: HashRules get() = HashRules(headerRule, n64, gb)
+
+    /** Whether the DAT named [name] is this platform's own, under libretro's name or an official one. */
+    fun ownsDat(name: String): Boolean = name == dat || name in datAliases
 
     fun samePool(other: PlatformMap): Boolean = folder == other.folder || (pool != null && pool == other.pool)
 

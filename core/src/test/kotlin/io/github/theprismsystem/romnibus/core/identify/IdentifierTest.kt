@@ -265,6 +265,37 @@ class IdentifierTest {
     fun aDiscWithoutHashesIsUnhashed() = assertEquals(MatchKind.UNHASHED, identify("psp", file("Game (USA).iso")).kind)
 
     @Test
+    fun anOfficialDatIsThePlatformsOwn() {
+        import(
+            """clrmamepro ( name "NEC - PC Engine - TurboGrafx-16" ) """ +
+                """game ( name "Bonk's Adventure (USA)" """ +
+                """rom ( name "Bonk's Adventure (USA).pce" size 1024 crc 33333333 ) )""",
+        )
+        val id = identify("pcengine", file("bonk.pce", entry("bonk.pce", 1024, "33333333")))
+        assertEquals(MatchKind.HASH, id.kind)
+        assertEquals("Bonk's Adventure (USA)", id.datGame)
+        assertNull(id.misfile)
+    }
+
+    @Test
+    fun theNameFallbackReadsAnOfficialDat() {
+        import(
+            """clrmamepro ( name "Panasonic - 3DO Interactive Multiplayer" ) """ +
+                """game ( name "Gex (USA)" rom ( name "Gex (USA).bin" size 2352 crc 44444444 ) )""",
+        )
+        val chd =
+            HashedFile(
+                "Gex (USA).chd",
+                Container.CHD,
+                listOf(EntryHash("Gex (USA).chd", 2352, null, sha1 = "5a".repeat(20))),
+                null,
+            )
+        val id = identify("3do", chd)
+        assertEquals(MatchKind.NAME, id.kind)
+        assertEquals("Gex (USA)", id.datGame)
+    }
+
+    @Test
     fun ownDatWinsOverAnotherPlatformsDat() {
         // The other DAT comes first in DAT order, so only the own-DAT rule can pick SNES.
         import(
