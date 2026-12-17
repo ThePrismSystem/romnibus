@@ -6,6 +6,7 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.nio.channels.Channels
 import java.nio.channels.FileChannel
+import java.nio.channels.SeekableByteChannel
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
@@ -44,6 +45,8 @@ class PathStorage(
     ): Ref? = dir.resolve(name).takeIf { it.exists() }?.ref()
 
     override fun openRead(ref: Ref): InputStream = Files.newInputStream(ref.path())
+
+    override fun openChannel(ref: Ref): SeekableByteChannel = Files.newByteChannel(ref.path(), READ)
 
     override fun openWrite(ref: Ref): OutputStream =
         SyncedOutputStream(FileChannel.open(ref.path(), WRITE, TRUNCATE_EXISTING))

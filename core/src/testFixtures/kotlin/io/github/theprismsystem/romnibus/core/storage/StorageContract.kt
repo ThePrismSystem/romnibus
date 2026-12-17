@@ -1,6 +1,7 @@
 package io.github.theprismsystem.romnibus.core.storage
 
 import java.io.IOException
+import java.nio.ByteBuffer
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -223,6 +224,19 @@ abstract class StorageContract {
         }
         assertEquals(listOf("a.bin"), names(dir))
         assertContentEquals(content, read(assertNotNull(storage.child(dir, "a.bin"))))
+    }
+
+    @Test
+    fun channelReadsFromAnyPosition() {
+        val content = bytes(100)
+        val ref = write(newDir(), "seek.bin", content)
+        storage.openChannel(ref).use { channel ->
+            assertEquals(100, channel.size())
+            channel.position(50)
+            val read = ByteBuffer.allocate(10)
+            while (read.hasRemaining() && channel.read(read) >= 0) continue
+            assertContentEquals(content.copyOfRange(50, 60), read.array())
+        }
     }
 
     @Test

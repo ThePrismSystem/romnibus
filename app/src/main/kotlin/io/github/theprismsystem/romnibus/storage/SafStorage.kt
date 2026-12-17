@@ -25,6 +25,7 @@ import java.io.FilterOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.nio.channels.SeekableByteChannel
 import java.text.Normalizer
 import java.util.Locale
 import java.util.UUID
@@ -70,6 +71,12 @@ class SafStorage(
 
     override fun openRead(ref: Ref): InputStream =
         resolver.openInputStream(ref.uri()) ?: throw NotFoundException(ref.id)
+
+    // Closing the channel closes the stream it came from, and the stream closes the descriptor.
+    override fun openChannel(ref: Ref): SeekableByteChannel =
+        ParcelFileDescriptor
+            .AutoCloseInputStream(resolver.openFileDescriptor(ref.uri(), "r") ?: throw NotFoundException(ref.id))
+            .channel
 
     override fun openWrite(ref: Ref): OutputStream =
         SyncedDescriptorStream(resolver.openFileDescriptor(ref.uri(), "wt") ?: throw NotFoundException(ref.id))
