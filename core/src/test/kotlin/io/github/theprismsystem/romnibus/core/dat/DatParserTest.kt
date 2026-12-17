@@ -1,5 +1,9 @@
 package io.github.theprismsystem.romnibus.core.dat
 
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.SocketTimeoutException
+import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -82,7 +86,7 @@ class DatParserTest {
     @Test
     fun mameXmlGameElements() {
         val dat = parse("mame2003_small.xml")
-        assertEquals("MAME 0.78", dat.header?.name)
+        assertEquals(DatHeader("MAME", "0.78"), dat.header)
         assertEquals(4, dat.games.size)
         val u = dat.game("ffightu")
         assertEquals("ffight", u.cloneof)
@@ -101,7 +105,7 @@ class DatParserTest {
                     """sha1="e87e059c5be45753f7e9f33dff851f16d6751181"/>""" +
                     """</machine><machine name="z80" isdevice="yes"><description>Z80</description></machine></mame>""",
             )
-        assertEquals("MAME 0.270", dat.header?.name)
+        assertEquals(DatHeader("MAME", "0.270"), dat.header)
         assertEquals("pacman", dat.games[0].name)
         assertEquals("c1e6ab10", dat.games[0].roms[0].crc32)
         assertTrue(dat.games[1].isDevice)
@@ -124,24 +128,76 @@ class DatParserTest {
 
     @Test
     fun aDoctypeIsNeverFetched() {
-        val dat =
-            parseText(
-                """<?xml version="1.0"?>""" +
-                    """<!DOCTYPE datafile PUBLIC "-//Logiqx//DTD ROM Management Datafile//EN" """ +
-                    """"http://127.0.0.1:9/datafile.dtd">""" +
-                    "<datafile><header><name>Nintendo - Game Boy</name><version>20261201</version></header>" +
-                    """<game name="Tetris (World)"><description>Tetris (World)</description>""" +
-                    """<rom name="Tetris (World).gb" size="32768" crc="46df91ad"/></game></datafile>""",
+        ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { server ->
+            server.soTimeout = 1
+            val dtd = "http://127.0.0.1:${server.localPort}/datafile.dtd"
+            val dat =
+                parseText(
+                    """<?xml version="1.0"?>""" +
+                        """<!DOCTYPE datafile PUBLIC "-//Logiqx//DTD ROM Management Datafile//EN" "$dtd">""" +
+                        "<datafile><header><name>Nintendo - Game Boy</name><version>20261201</version></header>" +
+                        """<game name="Tetris (World)"><description>Tetris (World)</description>""" +
+                        """<rom name="Tetris (World).gb" size="32768" crc="46df91ad"/></game></datafile>""",
+                )
+            assertEquals(DatHeader("Nintendo - Game Boy", "20261201"), dat.header)
+            assertEquals(
+                "46df91ad",
+                dat.games
+                    .single()
+                    .roms
+                    .single()
+                    .crc32,
             )
-        assertEquals(DatHeader("Nintendo - Game Boy", "20261201"), dat.header)
-        assertEquals(
-            "46df91ad",
-            dat.games
-                .single()
-                .roms
-                .single()
-                .crc32,
-        )
+            assertFailsWith<SocketTimeoutException> { server.accept() }
+        }
+    }
+
+    @Test
+    fun anExternalEntityReadsAsEmpty() {
+        val secret = Files.createTempFile("secret", ".txt").also { Files.writeString(it, "SECRET") }
+        try {
+            val dat =
+                parseText(
+                    """<?xml version="1.0"?><!DOCTYPE datafile [<!ENTITY leak SYSTEM "${secret.toUri()}">]>""" +
+                        """<datafile><header><name>X</name></header>""" +
+                        """<game name="G"><description>a&leak;b</description>""" +
+                        "</game></datafile>",
+                )
+            assertEquals("ab", dat.games.single().description)
+        } finally {
+            Files.delete(secret)
+        }
+    }
+
+    @Test
+    fun entityExpansionIsAFormatError() {
+        val entities =
+            (1..9).joinToString("") { level ->
+                """<!ENTITY l$level "${"&l${level - 1};".repeat(10)}">"""
+            }
+        assertFailsWith<DatFormatException> {
+            parseText(
+                """<?xml version="1.0"?><!DOCTYPE datafile [<!ENTITY l0 "lol">$entities]>""" +
+                    """<datafile><game name="G"><description>&l9;</description></game></datafile>""",
+            )
+        }
+    }
+
+    @Test
+    fun elementTextHasALimit() {
+        assertFailsWith<DatFormatException> {
+            parseText(
+                """<?xml version="1.0"?><datafile><game name="G"><description>${"a".repeat(70_000)}</description>""" +
+                    "</game></datafile>",
+            )
+        }
+    }
+
+    @Test
+    fun aTruncatedClrMameProDatIsAFormatError() {
+        assertFailsWith<DatFormatException> { parseText("""clrmamepro ( name "X" ) game ( name "G" rom ( name "g""") }
+        assertFailsWith<DatFormatException> { parseText("""clrmamepro ( name "X" ) game ( name "G"""") }
+        assertFailsWith<DatFormatException> { parseText("""clrmamepro ( name "X" ) game ( name "G" rom ( size 1 )""") }
     }
 
     @Test

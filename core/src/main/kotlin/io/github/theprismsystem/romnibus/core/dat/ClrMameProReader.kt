@@ -20,13 +20,6 @@ internal class ClrMameProReader(
         ) : Token
     }
 
-    private class Block {
-        val pairs = mutableListOf<Pair<String, String>>()
-        val children = mutableListOf<Pair<String, Block>>()
-
-        fun get(key: String): String? = pairs.firstOrNull { it.first == key }?.second
-    }
-
     private val input = PushbackReader(BufferedReader(reader), 1)
     private var pending: Token? = null
 
@@ -85,7 +78,8 @@ internal class ClrMameProReader(
         val block = Block()
         while (true) {
             when (val token = next()) {
-                Token.Close, Token.End -> return block
+                Token.Close -> return block
+                Token.End -> throw DatFormatException("A clrmamepro DAT ends inside a block, so it may be cut short")
                 Token.Open -> throw DatFormatException("A clrmamepro DAT has a '(' where a key belongs")
                 is Token.Word -> {
                     when (val value = next()) {
@@ -98,35 +92,6 @@ internal class ClrMameProReader(
         }
     }
 
-    private fun game(
-        block: Block,
-        isBios: Boolean,
-    ): DatGame {
-        val known = setOf("name", "description", "cloneof", "romof", "year", "manufacturer", "region")
-        return DatGame(
-            name = block.get("name").orEmpty(),
-            description = block.get("description"),
-            cloneof = block.get("cloneof"),
-            romof = block.get("romof"),
-            isBios = isBios,
-            year = block.get("year"),
-            manufacturer = block.get("manufacturer"),
-            region = block.get("region"),
-            fields = block.pairs.filter { it.first !in known }.toMap(),
-            roms = block.children.filter { it.first == "rom" }.map { rom(it.second) },
-        )
-    }
-
-    private fun rom(block: Block) =
-        DatRom(
-            name = block.get("name").orEmpty(),
-            size = parseSize(block.get("size")),
-            crc32 = parseCrc(block.get("crc")),
-            md5 = parseHex(block.get("md5")),
-            sha1 = parseHex(block.get("sha1")),
-            merge = block.get("merge"),
-        )
-
     private fun scan(): Token {
         var c = input.read()
         while (c >= 0 && (Character.isWhitespace(c) || c == BOM)) c = input.read()
@@ -134,7 +99,7 @@ internal class ClrMameProReader(
             -1 -> Token.End
             '('.code -> Token.Open
             ')'.code -> Token.Close
-            '"'.code -> Token.Word(readUntil { it == '"'.code })
+            '"'.code -> Token.Word(quoted())
             else -> {
                 input.unread(c)
                 Token.Word(
@@ -145,6 +110,17 @@ internal class ClrMameProReader(
     }
 
     /** Reads up to the first character [stop] accepts, which is consumed unless [keepStop], or to the end. */
+    private fun quoted(): String {
+        val text = StringBuilder()
+        var c = input.read()
+        while (c != '"'.code) {
+            if (c < 0) throw DatFormatException("A clrmamepro DAT ends inside a quoted value, so it may be cut short")
+            text.append(c.toChar())
+            c = input.read()
+        }
+        return text.toString()
+    }
+
     private fun readUntil(
         keepStop: Boolean = false,
         stop: (Int) -> Boolean,
@@ -163,3 +139,40 @@ internal class ClrMameProReader(
         const val BOM = 0xFEFF
     }
 }
+
+/** A parsed `( key value key ( ... ) )` block. */
+private class Block {
+    val pairs = mutableListOf<Pair<String, String>>()
+    val children = mutableListOf<Pair<String, Block>>()
+
+    fun get(key: String): String? = pairs.firstOrNull { it.first == key }?.second
+}
+
+private fun game(
+    block: Block,
+    isBios: Boolean,
+): DatGame {
+    val known = setOf("name", "description", "cloneof", "romof", "year", "manufacturer", "region")
+    return DatGame(
+        name = block.get("name").orEmpty(),
+        description = block.get("description"),
+        cloneof = block.get("cloneof"),
+        romof = block.get("romof"),
+        isBios = isBios,
+        year = block.get("year"),
+        manufacturer = block.get("manufacturer"),
+        region = block.get("region"),
+        fields = block.pairs.filter { it.first !in known }.toMap(),
+        roms = block.children.filter { it.first == "rom" }.map { rom(it.second) },
+    )
+}
+
+private fun rom(block: Block) =
+    DatRom(
+        name = block.get("name").orEmpty(),
+        size = parseSize(block.get("size")),
+        crc32 = parseCrc(block.get("crc")),
+        md5 = parseHex(block.get("md5")),
+        sha1 = parseHex(block.get("sha1")),
+        merge = block.get("merge"),
+    )

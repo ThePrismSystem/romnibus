@@ -10,6 +10,12 @@ import javax.xml.parsers.SAXParserFactory
 
 /** Reads Logiqx and MAME XML DATs, `<game>` or `<machine>` at a time. */
 internal object LogiqxReader {
+    /**
+     * More text than any DAT field holds. It bounds memory where the XML parser doesn't limit entity expansion, as
+     * Expat before 2.4 on older Android builds doesn't.
+     */
+    private const val MAX_TEXT = 65_536
+
     fun read(
         input: InputStream,
         sink: DatSink,
@@ -67,6 +73,7 @@ internal object LogiqxReader {
             start: Int,
             length: Int,
         ) {
+            if (text.length + length > MAX_TEXT) throw SAXException("An element's text is over $MAX_TEXT characters")
             text.append(ch, start, length)
         }
 
@@ -99,7 +106,8 @@ internal object LogiqxReader {
         private fun sendHeader() {
             if (headerSent) return
             headerSent = true
-            sink.header(DatHeader(headerName ?: build?.let { "MAME $it" } ?: "", headerVersion))
+            val name = headerName ?: build?.let { "MAME" } ?: ""
+            sink.header(DatHeader(name, if (headerName == null) build else headerVersion))
         }
 
         private fun game(attributes: Attributes): DatGame {
