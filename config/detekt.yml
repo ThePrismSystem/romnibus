@@ -16,6 +16,10 @@ style:
     ignoreEnums: true
 
 complexity:
+  CyclomaticComplexMethod:
+    # A when that maps each enum constant to one value, such as a string resource for each hint
+    # action, branches once per constant, and the compiler checks that it covers them all.
+    ignoreSimpleWhenEntries: true
   LongParameterList:
     # Compose functions take their state, modifier and slots as parameters.
     ignoreAnnotated: ["Composable"]

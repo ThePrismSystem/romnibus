@@ -10,6 +10,10 @@ Romnibus is in the design stage. The design is in [docs/superpowers/specs/2026-1
 
 Romnibus doesn't ship or download ROMs, BIOS files or console keys.
 
+## Third-party notices
+
+The app bundles the [Archivo](https://github.com/Omnibus-Type/Archivo) variable font by the Archivo Project Authors, under the SIL Open Font License 1.1. The license ships with the app in `app/src/main/assets/licenses/Archivo-OFL.txt`.
+
 ## License
 
 GPL-3.0. See [LICENSE](LICENSE).
