@@ -1,0 +1,47 @@
+import io.github.theprismsystem.romnibus.core.jobs.JobState;
+import io.github.theprismsystem.romnibus.core.jobs.StepState;
+
+-- A job is planned in full before it changes any file: one row here, one per step below.
+CREATE TABLE job (
+  id TEXT NOT NULL PRIMARY KEY,
+  batch_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  state TEXT AS JobState NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+-- spec is the step's StepSpec as JSON, so a journal written by one release resumes in the next.
+CREATE TABLE step (
+  job_id TEXT NOT NULL REFERENCES job(id),
+  idx INTEGER NOT NULL,
+  spec TEXT NOT NULL,
+  state TEXT AS StepState NOT NULL,
+  error TEXT,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (job_id, idx)
+);
+
+insertJob:
+INSERT INTO job(id, batch_id, kind, state, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?);
+
+insertStep:
+INSERT INTO step(job_id, idx, spec, state) VALUES (?, ?, ?, ?);
+
+job:
+SELECT * FROM job WHERE id = ?;
+
+jobsInStates:
+SELECT * FROM job WHERE state IN ? ORDER BY created_at, rowid;
+
+stepsOf:
+SELECT * FROM step WHERE job_id = ? ORDER BY idx;
+
+setJobState:
+UPDATE job SET state = ?, updated_at = ? WHERE id = ?;
+
+startStep:
+UPDATE step SET state = ?, attempts = attempts + 1, error = NULL WHERE job_id = ? AND idx = ?;
+
+setStepState:
+UPDATE step SET state = ?, error = ? WHERE job_id = ? AND idx = ?;

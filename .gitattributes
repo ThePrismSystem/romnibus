@@ -6,3 +6,5 @@
 *.bat text eol=crlf
 # The Gradle wrapper jar is binary.
 *.jar binary
+# SQLDelight's saved schemas are SQLite files.
+*.db binary
