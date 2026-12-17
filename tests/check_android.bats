@@ -49,3 +49,10 @@ gradle_args() {
   [ "$status" -eq 0 ]
   [[ "$output" == *":core:animalsnifferMain"* ]]
 }
+
+@test "test runs and gates the tools module" {
+  run gradle_args test
+  [ "$status" -eq 0 ]
+  [[ "$output" == *":tools:test"* ]]
+  [[ "$output" == *":tools:koverVerify"* ]]
+}

@@ -38,6 +38,7 @@ step_lint() {
 
 step_test() {
   gradle :core:verifySqlDelightMigration :core:test :core:koverVerify :core:koverXmlReport \
+    :tools:test :tools:koverVerify :tools:koverXmlReport \
     :app:testDebugUnitTest :app:koverVerifyDebug :app:koverXmlReportDebug
 }
 

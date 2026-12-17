@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "romnibus"
-include(":core", ":app")
+include(":core", ":app", ":tools")

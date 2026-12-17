@@ -20,12 +20,14 @@ in `docs/superpowers/plans/`. Update this file whenever the layout or a check ch
 | ---------- | ----------------------------------------------------------- | ----------------------- |
 | `core/`    | Domain logic with no Android dependency, for both apps      | Kotlin/JVM              |
 | `app/`     | The Android app                                             | Kotlin, Jetpack Compose |
+| `tools/`   | Build-time tools run in CI, such as the data pack builder   | Kotlin/JVM              |
 | `docs/`    | Design, research and implementation plans                   | Markdown                |
 | `.beans/`  | Work tracking: milestones, epics, features and tasks        | beans                   |
 | `scripts/` | Check scripts, one step per CI job; `tests/` holds their bats tests | Bash            |
 
-The Gradle build lives at the repository root, so `core` and `app` (and later `desktop`) are
-sibling modules. `core` applies only the Kotlin JVM plugin and must never see the Android SDK.
+The Gradle build lives at the repository root, so `core`, `app` and `tools` (and later `desktop`)
+are sibling modules. `core` applies only the Kotlin JVM plugin and must never see the Android SDK.
+`tools` runs only on the JVM in CI, so the Android API limit doesn't apply to it.
 
 Each check script has one step per CI job, and `all` runs every step:
 
@@ -34,6 +36,11 @@ Each check script has one step per CI job, and `all` runs every step:
 | `scripts/check-base.sh`    | `gitleaks`, `zizmor`, `actionlint`, `typos`, `markdownlint`, `commits`     |
 | `scripts/check-shell.sh`   | `lint` (shellcheck, shfmt), `test` (bats)                                  |
 | `scripts/check-android.sh` | `lint`, `test`, `instrumented`, `build`                                    |
+
+`scripts/data-pack.sh` isn't a check: `.github/workflows/data-pack.yml` runs its `fetch`,
+`changed` and `release` steps every Monday to publish a data pack, a `data-YYYY.MM.DD` release
+built by `:tools:run` from libretro-database. A manual run of the workflow only builds the pack
+unless `publish` is set.
 
 The Android steps need JDK 17 and `ANDROID_HOME`; Gradle comes from the wrapper. `all` in
 `check-android.sh` leaves out `instrumented`, which needs a device or emulator attached.
