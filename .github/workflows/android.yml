@@ -125,9 +125,13 @@ jobs:
           arch: x86_64
           disable-animations: true
           emulator-options: -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -skin 1920x1080
+          # The runner runs each script line in its own shell. The emulator refuses a second display
+          # until its display pipe is up, so the add is retried, then the tests wait for Android to
+          # report both displays.
           script: |
             adb shell wm density 320
-            adb emu multidisplay add 1 1240 1080 320 1739
+            for i in $(seq 1 60); do adb emu multidisplay add 1 1240 1080 320 1739 | grep -q '^OK' && break; sleep 2; done
+            for i in $(seq 1 30); do [ "$(adb shell dumpsys display | grep -oE 'mDisplayId=[0-9]+' | sort -u | wc -l)" -ge 2 ] && exit 0; sleep 2; done; echo "The emulator never showed a second display" >&2; exit 1
             scripts/check-android.sh instrumented
       # The Gradle log doesn't name failing device tests, so keep the reports when the job fails.
       - name: Keep the test reports
