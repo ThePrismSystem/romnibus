@@ -2,8 +2,8 @@
 
 package io.github.theprismsystem.romnibus
 
-import android.app.ActivityOptions
 import android.content.Intent
+import android.os.Bundle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -65,6 +65,18 @@ private val COLUMN_RULE = 1.dp
 class MainActivity : ShellActivity() {
     override val area = InputArea.TABLE
 
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        app.shell.tableTask = taskId
+    }
+
+    // Swiped from recents or closed some other way, the table takes the panel screen with it; a panel screen alone
+    // can't be closed, since it's out of recents and Back doesn't close it.
+    override fun onDestroy() {
+        super.onDestroy()
+        if (isFinishing && !moving) app.shell.tableClosed.tryEmit(Unit)
+    }
+
     override fun onStart() {
         super.onStart()
         lifecycleScope.launch {
@@ -84,11 +96,10 @@ class MainActivity : ShellActivity() {
         val panels = placement.roles.panels
         when {
             displayId != placement.roles.table -> moveTo(placement.roles.table)
-            panels != null && app.shell.panelsOn.value != panels ->
-                startActivity(
-                    Intent(this, PanelActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                    ActivityOptions.makeBasic().setLaunchDisplayId(panels).toBundle(),
-                )
+            panels != null && app.shell.panelsOn.value != panels -> {
+                app.shell.handBack = true
+                launchOn(Intent(this, PanelActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), panels)
+            }
         }
     }
 
