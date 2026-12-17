@@ -1,10 +1,11 @@
 ---
 # romnibus-od38
 title: Root and platform discovery
-status: draft
+status: todo
 type: feature
+priority: normal
 created_at: 2026-12-17T01:16:34Z
-updated_at: 2026-12-17T01:16:34Z
+updated_at: 2026-12-17T15:00:09Z
 parent: romnibus-714e
 ---
 

@@ -1,11 +1,11 @@
 ---
 # romnibus-mp5j
 title: Persistent library and same-hardware pools
-status: draft
+status: todo
 type: feature
 priority: normal
 created_at: 2026-12-17T01:16:34Z
-updated_at: 2026-12-17T10:46:42Z
+updated_at: 2026-12-17T15:00:09Z
 parent: romnibus-714e
 ---
 
