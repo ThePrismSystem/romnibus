@@ -106,7 +106,13 @@ class KillRestartTest {
                     batch,
                     listOf(
                         CopyStep(src, "a.bin", A_SIZE.toLong(), sha1(a), dst, "a.bin"),
-                        DeleteStep(src, "a.bin", A_SIZE.toLong(), sha1(a)),
+                        DeleteStep(
+                            src,
+                            "a.bin",
+                            A_SIZE.toLong(),
+                            sha1(a),
+                            FileCheck(dst, "a.bin", A_SIZE.toLong(), sha1(a)),
+                        ),
                     ),
                 )
                 clock.advance(Duration.ofSeconds(1))
