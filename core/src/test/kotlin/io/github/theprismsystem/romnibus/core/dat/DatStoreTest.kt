@@ -228,6 +228,37 @@ class DatStoreTest {
     }
 
     @Test
+    fun anOfficialDatImportedLaterRetiresThePackDatUnderTheOtherName() {
+        store.importText(clrMamePro("pack", "Pack Game" to "00000002"), DatSource.DATA_PACK, LIBRETRO_PCE)
+        store.importText(clrMamePro("official", "Official Game" to "00000001"), DatSource.IMPORTED, OFFICIAL_PCE)
+        assertNull(store.active(LIBRETRO_PCE))
+        assertEquals(listOf(OFFICIAL_PCE), store.dats().map { it.name })
+        assertEquals(0L, gameCount("Pack Game"))
+    }
+
+    @Test
+    fun aPackDatStaysOutWhileAnOfficialDatHoldsTheOtherName() {
+        store.importText(clrMamePro("official", "Official Game" to "00000001"), DatSource.IMPORTED, OFFICIAL_PCE)
+        val pack = clrMamePro("pack", "Pack Game" to "00000002").toByteArray()
+        assertEquals(
+            ImportResult.KeptImported(LIBRETRO_PCE),
+            store.importBytes(pack, DatSource.DATA_PACK, LIBRETRO_PCE),
+        )
+        assertEquals(listOf(OFFICIAL_PCE), store.dats().map { it.name })
+    }
+
+    @Test
+    fun anImportedDatLeavesOtherPlatformsPackDatsAlone() {
+        store.importText(clrMamePro("pack", "Pack Game" to "00000002"), DatSource.DATA_PACK, LIBRETRO_PCE)
+        store.importText(
+            clrMamePro("official", "Official Game" to "00000001"),
+            DatSource.IMPORTED,
+            "Nintendo - Game Boy",
+        )
+        assertEquals(DatSource.DATA_PACK, store.active(LIBRETRO_PCE)?.source)
+    }
+
+    @Test
     fun aDataPackDatNeverReplacesAnImportedOne() {
         importText(clrMamePro("official", "Official Game" to "00000001"))
         val pack = clrMamePro("pack", "Pack Game" to "00000002").toByteArray()
@@ -330,6 +361,8 @@ class DatStoreTest {
     }
 
     private companion object {
+        const val LIBRETRO_PCE = "NEC - PC Engine - TurboGrafx 16"
+        const val OFFICIAL_PCE = "NEC - PC Engine - TurboGrafx-16"
         const val CHUNK = 500
 
         const val SNES = "Nintendo - Super Nintendo Entertainment System"

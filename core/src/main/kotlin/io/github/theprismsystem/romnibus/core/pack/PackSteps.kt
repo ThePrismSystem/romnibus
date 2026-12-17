@@ -12,6 +12,7 @@ import io.github.theprismsystem.romnibus.core.jobs.StepContext
 import io.github.theprismsystem.romnibus.core.jobs.StepExecutor
 import io.github.theprismsystem.romnibus.core.jobs.StepSpec
 import io.github.theprismsystem.romnibus.core.jobs.tempName
+import io.github.theprismsystem.romnibus.core.platform.Platforms
 import io.github.theprismsystem.romnibus.core.storage.Hashing
 import io.github.theprismsystem.romnibus.core.storage.NotFoundException
 import io.github.theprismsystem.romnibus.core.storage.Ref
@@ -91,11 +92,11 @@ class PackSteps(
         storage.delete(step.dir, step.name)
     }
 
-    // A pack DAT never replaces one the user imported, so that one holding the name settles the step too.
+    // A pack DAT never replaces one the user imported for the same platforms, so that one settles the step too.
     private fun imported(step: ImportDatStep): Boolean {
-        val active = dats.active(step.datName) ?: return false
-        return active.sha256 == step.sha256 ||
-            (step.source == DatSource.DATA_PACK && active.source == DatSource.IMPORTED)
+        if (dats.active(step.datName)?.sha256 == step.sha256) return true
+        return step.source == DatSource.DATA_PACK &&
+            Platforms.datNames(step.datName).any { dats.active(it)?.source == DatSource.IMPORTED }
     }
 
     private suspend fun copy(
