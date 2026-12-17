@@ -17,7 +17,7 @@ import io.github.theprismsystem.romnibus.core.storage.Storage
 
 /**
  * Runs a scan's steps. A folder step is done once its folder records the step's scan; the scan's last step is done
- * once the scan is marked identified. Scanning writes only the database, so there's nothing to clean up.
+ * once the scan is marked identified.
  */
 class ScanSteps(
     private val storage: Storage,
@@ -35,7 +35,9 @@ class ScanSteps(
     override fun cleanUp(
         context: StepContext,
         spec: StepSpec,
-    ) = Unit
+    ) {
+        // A scan writes only the database, in transactions, so an interrupted one leaves nothing behind.
+    }
 
     override suspend fun run(
         context: StepContext,

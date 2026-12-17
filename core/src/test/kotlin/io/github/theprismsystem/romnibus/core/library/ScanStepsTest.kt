@@ -2,14 +2,21 @@ package io.github.theprismsystem.romnibus.core.library
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import io.github.theprismsystem.romnibus.core.TestClock
+import io.github.theprismsystem.romnibus.core.dat.DatSource
 import io.github.theprismsystem.romnibus.core.db.RomnibusDatabase
 import io.github.theprismsystem.romnibus.core.db.openDatabase
 import io.github.theprismsystem.romnibus.core.hash.Container
 import io.github.theprismsystem.romnibus.core.hash.EntryHash
 import io.github.theprismsystem.romnibus.core.identify.Identity
 import io.github.theprismsystem.romnibus.core.identify.MatchKind
+import io.github.theprismsystem.romnibus.core.jobs.CopyStep
+import io.github.theprismsystem.romnibus.core.jobs.DeleteStep
+import io.github.theprismsystem.romnibus.core.jobs.DownloadStep
 import io.github.theprismsystem.romnibus.core.jobs.IdentifyStep
+import io.github.theprismsystem.romnibus.core.jobs.ImportDatStep
 import io.github.theprismsystem.romnibus.core.jobs.JobId
+import io.github.theprismsystem.romnibus.core.jobs.MoveStep
+import io.github.theprismsystem.romnibus.core.jobs.RenameStep
 import io.github.theprismsystem.romnibus.core.jobs.ScanFolderStep
 import io.github.theprismsystem.romnibus.core.jobs.StepContext
 import io.github.theprismsystem.romnibus.core.jobs.sha1
@@ -31,6 +38,7 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
@@ -388,6 +396,51 @@ class ScanStepsTest {
             steps.run(context, IdentifyStep(scanId))
             assertTrue(steps.isDone(IdentifyStep(scanId)))
             steps.cleanUp(context, step)
+        }
+
+    @Test
+    fun otherStepsAreRefused() =
+        runTest {
+            val dir = Ref(libDir.path)
+            val others =
+                listOf(
+                    CopyStep(dir, "a", 1, "ab", dir, "b"),
+                    RenameStep(dir, "a", "b"),
+                    MoveStep(dir, "a", dir),
+                    DeleteStep(dir, "a", 1, "ab"),
+                    DownloadStep("https://example.invalid/a", 1, "ab", dir, "a"),
+                    ImportDatStep(dir, "a", "ab", "A", DatSource.DATA_PACK),
+                )
+            for (step in others) {
+                assertFailsWith<IllegalArgumentException> { steps.isDone(step) }
+                assertFailsWith<IllegalArgumentException> { steps.run(context, step) }
+            }
+        }
+
+    @Test
+    fun aFolderThatIsNoLongerAPlatformIsPruned() =
+        runTest {
+            val old = library.scans.start()
+            library.files.save(
+                FileRecord(
+                    root.id,
+                    "retired",
+                    "retired",
+                    "a.bin",
+                    Ref("/gone/a.bin"),
+                    1,
+                    1,
+                    null,
+                    FileKind.ROM,
+                    Container.RAW,
+                    "-",
+                    emptyList(),
+                    null,
+                ),
+                old,
+            )
+            scan("retired")
+            assertEquals(emptyList(), rows("retired"))
         }
 
     private fun stored(
