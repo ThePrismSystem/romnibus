@@ -1,19 +1,22 @@
 package io.github.theprismsystem.romnibus.jobs
 
 import android.app.Notification
-import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import androidx.activity.ComponentActivity
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleService
+import androidx.lifecycle.withStarted
 import io.github.theprismsystem.romnibus.DeviceOnly
 import io.github.theprismsystem.romnibus.R
 import io.github.theprismsystem.romnibus.RomnibusApp
 import io.github.theprismsystem.romnibus.core.jobs.JobState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Keeps the process alive while the job queue runs, and stops once it's empty. Android 12 and
@@ -70,11 +73,18 @@ class JobService : LifecycleService() {
         private const val CHANNEL_ID = "jobs"
         private const val NOTIFICATION_ID = 1
 
-        /** Starts the service when there are jobs queued or left running. */
-        fun startIfWork(context: Context) {
-            val app = context.applicationContext as RomnibusApp
-            if (app.journal.jobs(JobState.QUEUED, JobState.RUNNING).isNotEmpty()) {
-                ContextCompat.startForegroundService(context, Intent(context, JobService::class.java))
+        /**
+         * Starts the service when there are jobs queued or left running. The journal is read off
+         * the main thread, and the service starts only while [activity] is in front, since
+         * Android 12 refuses a foreground start from the background.
+         */
+        suspend fun startIfWork(activity: ComponentActivity) {
+            val app = activity.application as RomnibusApp
+            val work = withContext(Dispatchers.IO) { app.journal.jobs(JobState.QUEUED, JobState.RUNNING).isNotEmpty() }
+            if (work) {
+                activity.withStarted {
+                    ContextCompat.startForegroundService(activity, Intent(activity, JobService::class.java))
+                }
             }
         }
     }

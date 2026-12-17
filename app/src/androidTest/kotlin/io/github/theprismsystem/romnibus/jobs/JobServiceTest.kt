@@ -2,11 +2,14 @@ package io.github.theprismsystem.romnibus.jobs
 
 import android.app.ActivityManager
 import android.content.Intent
+import android.os.StrictMode
 import android.os.SystemClock
+import android.os.strictmode.Violation
 import androidx.core.content.ContextCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import io.github.theprismsystem.romnibus.MainActivity
 import io.github.theprismsystem.romnibus.RomnibusApp
 import io.github.theprismsystem.romnibus.core.jobs.BatchId
@@ -24,6 +27,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -132,6 +136,39 @@ class JobServiceTest {
         assertEquals(listOf("a.bin"), File(dst.id).list()?.toList())
         assertContentEquals(content, File(dst.id, "a.bin").readBytes())
         assertFalse(File(src.id, "a.bin").exists())
+    }
+
+    // Checking the queue off the main thread keeps opening the app from waiting on the database.
+    @Test
+    fun openingTheAppReadsNoDatabaseOnTheMainThread() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val reads = CopyOnWriteArrayList<Violation>()
+        instrumentation.runOnMainSync {
+            StrictMode.setThreadPolicy(
+                StrictMode.ThreadPolicy
+                    .Builder()
+                    .detectDiskReads()
+                    .detectDiskWrites()
+                    .penaltyListener(Runnable::run) { reads.add(it) }
+                    .build(),
+            )
+        }
+        try {
+            openApp()
+            instrumentation.waitForIdleSync()
+        } finally {
+            instrumentation.runOnMainSync { StrictMode.setThreadPolicy(StrictMode.ThreadPolicy.LAX) }
+        }
+
+        val database =
+            reads.filter { read ->
+                read.stackTrace.any {
+                    it.className.startsWith(
+                        "android.database.sqlite",
+                    )
+                }
+            }
+        assertEquals(emptyList(), database.map { it.stackTraceToString() })
     }
 
     @Test

@@ -181,6 +181,21 @@ class FileStepsTest {
             assertFailsWith<NotFoundException> { steps.run(context, MoveStep(volumes.dir(), "a.bin", volumes.dir())) }
         }
 
+    // DATs publish hashes in either case, so a step planned from an uppercase one still matches.
+    @Test
+    fun aHashInUppercaseMatches() =
+        runTest {
+            val content = bytes(100)
+            val step = copyOf(content).let { it.copy(sha1 = it.sha1.uppercase()) }
+
+            steps.run(context, step)
+            val copy = FileCheck(step.targetDir, "a.bin", 100, step.sha1)
+            steps.run(context, DeleteStep(step.sourceDir, "a.bin", 100, step.sha1, copy))
+
+            assertTrue(steps.isDone(step))
+            assertNull(volumes.read(step.sourceDir, "a.bin"))
+        }
+
     @Test
     fun deleteRemovesTheFileWhenItStillMatches() =
         runTest {
@@ -238,6 +253,32 @@ class FileStepsTest {
             }
             assertContentEquals(bytes(20), volumes.read(dir, "a.bin"))
         }
+
+    @Test
+    fun copyIsNotDoneWhenTheTargetHasAnotherSize() {
+        val content = bytes(100)
+        val step = copyOf(content)
+
+        volumes.write(step.targetDir, "a.bin", bytes(99))
+
+        assertFalse(steps.isDone(step))
+    }
+
+    /** Lists every file but finds none of them on stat, as when another app deletes one in between. */
+    private class GoneOnStat(
+        private val delegate: Storage,
+    ) : Storage by delegate {
+        override fun stat(ref: Ref) = null
+    }
+
+    @Test
+    fun aTargetThatVanishesBeforeItsStatIsNotDone() {
+        val content = bytes(100)
+        val step = copyOf(content)
+        volumes.write(step.targetDir, "a.bin", content)
+
+        assertFalse(FileSteps(GoneOnStat(volumes.storage), bufferSize = 4096).isDone(step))
+    }
 
     /** Lands every rename and move under another name, as a SAF provider may on a name it dislikes. */
     private class LandsElsewhere(
