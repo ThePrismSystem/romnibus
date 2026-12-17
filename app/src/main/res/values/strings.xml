@@ -3,4 +3,24 @@
     <string name="app_name">Romnibus</string>
     <string name="jobs_channel_name">File operations</string>
     <string name="jobs_notification_title">Working on your files</string>
+    <string name="panel_details">Details</string>
+    <string name="panel_filter">Filter</string>
+    <string name="panel_jobs">Jobs</string>
+    <string name="hint_letter">Letter</string>
+    <string name="hint_select">Select</string>
+    <string name="hint_mark_group">Mark group</string>
+    <string name="hint_actions">Actions</string>
+    <string name="hint_back">Back</string>
+    <string name="hint_clear">Clear</string>
+    <string name="hint_scan">Scan the library</string>
+    <string name="hint_move">Move</string>
+    <string name="hint_choose">Choose</string>
+    <string name="hint_type">Type</string>
+    <string name="hint_delete">Delete</string>
+    <string name="hint_space">Space</string>
+    <string name="hint_done">Done</string>
+    <string name="hint_cancel">Cancel</string>
+    <!-- Progress figures, such as "1,204 of 2,980". -->
+    <string name="progress_figures">%1$s of %2$s</string>
+    <string name="failed">Failed</string>
 </resources>

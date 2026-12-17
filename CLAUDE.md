@@ -100,7 +100,8 @@ it with a summary of changes. Commit bean files with the work they describe.
   shared config with a comment giving the reason.
 - Kover fails a module under 80% of lines, and Codecov fails a pull request whose changed
   lines are under 90% covered.
-- Classes marked `@DeviceOnly` are left out of Kover, so each one needs instrumented tests.
+- Classes and files marked `@DeviceOnly` are left out of Kover, so each one needs instrumented
+  tests. Compose component files and the theme's token classes are marked this way.
 - `core` runs on Android from API 29, so it may only use the Java APIs Android 10 has. The
   `lint` step checks this with Animal Sniffer against the gummy-bears API 29 signature.
 - Never commit ROMs, BIOS files, console keys or seeds, not even as test fixtures. Tests

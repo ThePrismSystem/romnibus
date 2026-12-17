@@ -74,6 +74,9 @@ dependencies {
     androidTestImplementation(testFixtures(project(":core")))
     androidTestImplementation(libs.mockwebserver)
     androidTestImplementation(libs.xz)
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.ui.test.junit4)
+    debugImplementation(libs.compose.ui.test.manifest)
 }
 
 // Tests run against the app's zstd-jni AAR; core's test fixtures would bring the desktop jar too.
