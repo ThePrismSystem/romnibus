@@ -399,6 +399,47 @@ class ScanStepsTest {
         }
 
     @Test
+    fun anOlderScanResumedLaterKeepsRowsANewerScanSaw() =
+        runTest {
+            file("snes/a.sfc")
+            file("snes/b.sfc")
+            val older = library.scans.start()
+            steps.run(context, ScanFolderStep(older, root.id, root.ref, "snes"))
+            // A newer scan sees a.sfc, then stops before recording the folder; the older scan's job resumes.
+            val newer = library.scans.start()
+            library.files.seen(row("snes", "a.sfc").id, newer)
+            steps.run(context, IdentifyStep(older))
+            assertEquals(listOf("a.sfc", "b.sfc"), rows("snes").map { it.relPath })
+        }
+
+    @Test
+    fun anOlderScansStepsAreDoneOnceANewerScanRan() =
+        runTest {
+            file("snes/a.sfc")
+            val older = library.scans.start()
+            val newer = library.scans.start()
+            steps.run(context, ScanFolderStep(newer, root.id, root.ref, "snes"))
+            steps.run(context, IdentifyStep(newer))
+            assertTrue(steps.isDone(ScanFolderStep(older, root.id, root.ref, "snes")))
+            assertTrue(steps.isDone(IdentifyStep(older)))
+        }
+
+    @Test
+    fun tracksAreLinkedAfterAStepThatFailedBeforeLinkingThem() =
+        runTest {
+            file("psx/Game.cue", cue("Game (Track 1).bin"))
+            file("psx/Game (Track 1).bin")
+            storage.crashOnSecondRead = "psx/Game.cue"
+            val failed = library.scans.start()
+            assertFailsWith<IllegalStateException> {
+                steps.run(context, ScanFolderStep(failed, root.id, root.ref, "psx"))
+            }
+            storage.crashOnSecondRead = null
+            scan("psx")
+            assertEquals(FileKind.TRACK, row("psx", "Game (Track 1).bin").kind)
+        }
+
+    @Test
     fun aDoneStepIsDone() =
         runTest {
             file("snes/a.sfc")
@@ -491,6 +532,10 @@ class ScanStepsTest {
         val keys = mutableMapOf<String, String>()
         var failList: String? = null
         var failRead: String? = null
+
+        /** Crashes, as a full database or a provider bug would, the second time this file is opened for reading. */
+        var crashOnSecondRead: String? = null
+        private val reads = mutableMapOf<String, Int>()
         var dropKeys = false
 
         /** Lists this folder as empty, as a provider does once its card is pulled, and from then on nothing exists. */
@@ -508,6 +553,8 @@ class ScanStepsTest {
 
         override fun openRead(ref: Ref): InputStream {
             fail(ref)
+            val count = reads.merge(ref.id, 1, Int::plus)
+            if (count == 2 && crashOnSecondRead?.let { ref.id.endsWith("/$it") } == true) error("crashed")
             opened += ref.id
             return inner.openRead(ref)
         }

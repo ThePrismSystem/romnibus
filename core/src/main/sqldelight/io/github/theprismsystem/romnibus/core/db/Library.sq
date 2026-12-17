@@ -116,24 +116,27 @@ SELECT id FROM library_scan WHERE identified_at IS NOT NULL ORDER BY id DESC LIM
 countSeen:
 SELECT count(*) FROM library_file WHERE root_id = ? AND folder = ? AND seen_scan = ?;
 
+lastSeen:
+SELECT coalesce(max(seen_scan), 0) FROM library_file WHERE root_id = ? AND folder = ?;
+
 -- Pruning: rows a scan didn't see in the folders it walked in full. Tracks of a pruned sheet become plain ROMs.
 unlinkTracksOfPruned:
 UPDATE library_file SET disc_id = NULL, kind = 'ROM'
 WHERE disc_id IN (
   SELECT f.id FROM library_file f JOIN folder_scan s ON s.root_id = f.root_id AND s.folder = f.folder
-  WHERE s.scan_id = :scanId AND s.complete = 1 AND f.seen_scan != :scanId
+  WHERE s.scan_id = :scanId AND s.complete = 1 AND f.seen_scan < :scanId
 );
 
 deletePrunedIdentities:
 DELETE FROM file_identity
 WHERE file_id IN (
   SELECT f.id FROM library_file f JOIN folder_scan s ON s.root_id = f.root_id AND s.folder = f.folder
-  WHERE s.scan_id = :scanId AND s.complete = 1 AND f.seen_scan != :scanId
+  WHERE s.scan_id = :scanId AND s.complete = 1 AND f.seen_scan < :scanId
 );
 
 deletePruned:
 DELETE FROM library_file
-WHERE seen_scan != :scanId AND EXISTS (
+WHERE seen_scan < :scanId AND EXISTS (
   SELECT 1 FROM folder_scan s
   WHERE s.root_id = library_file.root_id AND s.folder = library_file.folder AND s.scan_id = :scanId AND s.complete = 1
 );
