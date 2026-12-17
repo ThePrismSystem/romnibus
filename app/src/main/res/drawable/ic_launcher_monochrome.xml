@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The foreground in one colour for themed icons: the keep mark and the keeper's line are cut
+     out of the band. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M29.5,35a3.5,3.5 0,1 0,7 0a3.5,3.5 0,1 0,-7 0zM43,33h28v4h-28z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M23,45h62v18h-62zM28,54a5,5 0,1 0,10 0a5,5 0,1 0,-10 0zM43,51h34v6h-34z" />
+    <path
+        android:pathData="M34.5,69.5l7,7M41.5,69.5l-7,7"
+        android:strokeWidth="2.2"
+        android:strokeColor="#FFFFFF" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M47,71h22v4h-22z" />
+</vector>
