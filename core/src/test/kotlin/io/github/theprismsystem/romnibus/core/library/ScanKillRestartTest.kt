@@ -85,7 +85,7 @@ class ScanKillRestartTest {
                 val library = LibraryStore(db, clock)
                 val rootRow = library.roots.add(Ref(lib.path), "primary")
                 val first = library.scans.start()
-                val steps = ScanSteps(PathStorage(), library)
+                val steps = ScanSteps(PathStorage(), library, DatStore(db, clock))
                 val context = StepContext(JobId.random(), 0)
                 runBlocking {
                     for (folder in FOLDERS) steps.run(context, ScanFolderStep(first, rootRow.id, rootRow.ref, folder))
@@ -118,7 +118,7 @@ class ScanKillRestartTest {
             RoutingSteps(
                 FileSteps(storage),
                 PackSteps(storage, FakeHttp(emptyMap()), DatStore(db, clock)),
-                ScanSteps(storage, LibraryStore(db, clock)),
+                ScanSteps(storage, LibraryStore(db, clock), DatStore(db, clock)),
             ),
         )
 

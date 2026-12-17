@@ -40,6 +40,13 @@ class FileIdentities internal constructor(
         )
     }
 
+    /** Replaces every stored identity with [identities], by file id, at once. */
+    fun replaceAll(identities: Map<Long, Identity>) =
+        queries.transaction {
+            queries.deleteIdentities()
+            identities.forEach { (id, identity) -> set(id, identity) }
+        }
+
     fun get(fileId: Long): Identity? = queries.identity(fileId).executeAsOneOrNull()?.let(::toIdentity)
 
     private fun toIdentity(row: File_identity) =

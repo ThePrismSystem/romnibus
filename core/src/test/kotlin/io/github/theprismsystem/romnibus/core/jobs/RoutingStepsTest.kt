@@ -33,7 +33,7 @@ class RoutingStepsTest {
         RoutingSteps(
             FileSteps(volumes.storage),
             PackSteps(volumes.storage, http, DatStore(openDatabase(driver), TestClock())),
-            ScanSteps(volumes.storage, library),
+            ScanSteps(volumes.storage, library, DatStore(openDatabase(driver), TestClock())),
         )
     }
     private val library by lazy { LibraryStore(openDatabase(driver), TestClock()) }

@@ -192,3 +192,6 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 identity:
 SELECT * FROM file_identity WHERE file_id = ?;
+
+deleteIdentities:
+DELETE FROM file_identity;

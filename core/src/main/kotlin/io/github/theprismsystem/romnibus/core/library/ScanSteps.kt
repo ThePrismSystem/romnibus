@@ -1,5 +1,6 @@
 package io.github.theprismsystem.romnibus.core.library
 
+import io.github.theprismsystem.romnibus.core.dat.DatStore
 import io.github.theprismsystem.romnibus.core.hash.FileHasher
 import io.github.theprismsystem.romnibus.core.jobs.CopyStep
 import io.github.theprismsystem.romnibus.core.jobs.DeleteStep
@@ -22,9 +23,12 @@ import io.github.theprismsystem.romnibus.core.storage.Storage
 class ScanSteps(
     private val storage: Storage,
     private val library: LibraryStore,
+    dats: DatStore,
     private val walker: LibraryWalker = LibraryWalker(storage),
     private val hasher: FileHasher = FileHasher(storage),
 ) : StepExecutor {
+    private val identifier = LibraryIdentifier(library, dats)
+
     override fun isDone(spec: StepSpec): Boolean =
         when (spec) {
             is ScanFolderStep -> library.scans.folder(spec.rootId, spec.folder)?.scanId == spec.scanId
@@ -47,6 +51,7 @@ class ScanSteps(
             is ScanFolderStep -> scanFolder(spec)
             is IdentifyStep -> {
                 library.scans.prune(spec.scanId)
+                identifier.identifyAll()
                 library.scans.markIdentified(spec.scanId)
             }
             is CopyStep, is RenameStep, is MoveStep, is DeleteStep, is DownloadStep, is ImportDatStep -> refuse(spec)
