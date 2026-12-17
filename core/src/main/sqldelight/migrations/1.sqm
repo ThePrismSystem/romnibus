@@ -89,6 +89,7 @@ CREATE TABLE library_file (
   container TEXT NOT NULL,
   fingerprint TEXT NOT NULL,
   entries TEXT NOT NULL,
+  sample TEXT,
   error TEXT,
   disc_id INTEGER,
   seen_scan INTEGER NOT NULL,

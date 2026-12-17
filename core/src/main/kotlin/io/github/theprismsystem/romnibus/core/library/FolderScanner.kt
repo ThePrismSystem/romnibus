@@ -2,6 +2,7 @@ package io.github.theprismsystem.romnibus.core.library
 
 import io.github.theprismsystem.romnibus.core.disc.SheetResolver
 import io.github.theprismsystem.romnibus.core.hash.FileHasher
+import io.github.theprismsystem.romnibus.core.hash.HashMode
 import io.github.theprismsystem.romnibus.core.hash.HashedFile
 import io.github.theprismsystem.romnibus.core.hash.containerOf
 import io.github.theprismsystem.romnibus.core.jobs.ScanFolderStep
@@ -57,13 +58,20 @@ internal class FolderScanner(
     }
 
     // A root that's gone, such as an SD card taken out, is told apart from a deleted folder: only the second prunes.
+    // The root is checked again after the walk, since a provider may list a folder on a card pulled meanwhile as empty.
     private fun walk(): FolderWalk =
         try {
             if (storage.stat(step.root) == null) {
                 FolderWalk(emptyList(), listOf(UNREACHABLE))
             } else {
-                storage.child(step.root, step.folder)?.let { walker.walk(PlatformFolder(step.folder, it, platform)) }
-                    ?: FolderWalk(emptyList(), emptyList())
+                val walk =
+                    storage
+                        .child(
+                            step.root,
+                            step.folder,
+                        )?.let { walker.walk(PlatformFolder(step.folder, it, platform)) }
+                        ?: FolderWalk(emptyList(), emptyList())
+                if (storage.stat(step.root) == null) walk.copy(errors = walk.errors + UNREACHABLE) else walk
             }
         } catch (e: IOException) {
             FolderWalk(emptyList(), listOf("$UNREACHABLE: ${e.message}"))
@@ -98,11 +106,15 @@ internal class FolderScanner(
     ) = row.size == candidate.size && row.modified == candidate.modified && row.fingerprint == fingerprint
 
     // A move or rename keeps the file key, size and modification time. The row's own file must be gone, or this is a
-    // second link to the same file.
+    // second link to the same file, and the bytes sampled when it was hashed must match, since a key can be reused.
     private fun movedHere(candidate: Candidate): LibraryFile? =
         candidate.fileKey
             ?.let(library.files::byKey)
-            ?.takeIf { sameFile(it, candidate) && storage.stat(it.ref) == null }
+            ?.takeIf { it.sample != null && sameFile(it, candidate) }
+            ?.takeIf {
+                storage.stat(it.ref) == null &&
+                    FileSample.of(storage, candidate.ref, candidate.size) == it.sample
+            }
 
     private fun record(candidate: Candidate): FileRecord {
         val kind = kindOf(candidate)
@@ -112,6 +124,13 @@ internal class FolderScanner(
                 HashedFile(name, containerOf(name), emptyList(), null)
             } else {
                 hasher.hash(candidate.ref, name, platform.hashRules, mode)
+            }
+        // Only hashed files are worth keeping through a move, so only they get a sample.
+        val sample =
+            if (kind != FileKind.GAME_FOLDER && kind != FileKind.PLAYLIST && mode != HashMode.NONE) {
+                FileSample.of(storage, candidate.ref, candidate.size)
+            } else {
+                null
             }
         return FileRecord(
             step.rootId,
@@ -127,6 +146,7 @@ internal class FolderScanner(
             fingerprint,
             hashed.entries,
             hashed.error,
+            sample,
         )
     }
 

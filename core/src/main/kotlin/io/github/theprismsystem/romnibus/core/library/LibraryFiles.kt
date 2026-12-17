@@ -51,6 +51,7 @@ class LibraryFiles internal constructor(
                         container,
                         fingerprint,
                         json,
+                        sample,
                         error,
                         scanId,
                     )
@@ -68,6 +69,7 @@ class LibraryFiles internal constructor(
                         container,
                         fingerprint,
                         json,
+                        sample,
                         error,
                         scanId,
                         existing.id,
@@ -126,4 +128,5 @@ private fun Library_file.toFile() =
         LibraryJson.decodeFromString(ENTRIES, entries),
         error,
         disc_id,
+        sample,
     )

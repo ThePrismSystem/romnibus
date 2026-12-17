@@ -33,7 +33,8 @@ CREATE TABLE folder_scan (
 );
 
 -- One row per file a scan found: where it is, what it looked like when hashed (size, modified,
--- file_key and the fingerprint of how it was hashed), and its hashes as JSON. folder is the
+-- file_key and the fingerprint of how it was hashed), its hashes as JSON, and a sample of its bytes that tells a
+-- moved file from a new one given a reused file key. folder is the
 -- platform folder's name on disk and platform its ES-DE name. A track points at its sheet.
 CREATE TABLE library_file (
   id INTEGER NOT NULL PRIMARY KEY,
@@ -49,6 +50,7 @@ CREATE TABLE library_file (
   container TEXT AS Container NOT NULL,
   fingerprint TEXT NOT NULL,
   entries TEXT NOT NULL,
+  sample TEXT,
   error TEXT,
   disc_id INTEGER,
   seen_scan INTEGER NOT NULL,
@@ -158,12 +160,12 @@ filesIn:
 SELECT * FROM library_file WHERE root_id = ? AND folder = ? ORDER BY rel_path;
 
 insertFile:
-INSERT INTO library_file(root_id, folder, platform, rel_path, ref, size, modified, file_key, kind, container, fingerprint, entries, error, seen_scan)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT INTO library_file(root_id, folder, platform, rel_path, ref, size, modified, file_key, kind, container, fingerprint, entries, sample, error, seen_scan)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 updateFile:
 UPDATE library_file SET platform = ?, ref = ?, size = ?, modified = ?, file_key = ?, kind = ?, container = ?, fingerprint = ?,
-  entries = ?, error = ?, seen_scan = ?
+  entries = ?, sample = ?, error = ?, seen_scan = ?
 WHERE id = ?;
 
 seen:

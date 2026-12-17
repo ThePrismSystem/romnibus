@@ -146,19 +146,58 @@ class ScanStepsTest {
         }
 
     @Test
-    fun aMovedFileKeepsItsRow() =
+    fun aMovedFileKeepsItsRowReadingOnlyASample() =
         runTest {
             val a = file("snes/a.sfc")
             scan("snes")
             val id = row("snes", "a.sfc").id
             library.identities.set(id, Identity(MatchKind.HASH, datGame = "A"))
-            assertTrue(a.renameTo(File(libDir, "snes/old/a.sfc").apply { parentFile.mkdirs() }))
+            val moved = File(libDir, "snes/old/a.sfc").apply { parentFile.mkdirs() }
+            assertTrue(a.renameTo(moved))
             storage.opened.clear()
             scan("snes")
             assertEquals(listOf("old/a.sfc"), rows("snes").map { it.relPath })
             assertEquals(id, row("snes", "old/a.sfc").id)
             assertEquals(Identity(MatchKind.HASH, datGame = "A"), library.identities.get(id))
-            assertEquals(emptyList(), storage.opened)
+            assertEquals(listOf(moved.path), storage.opened)
+        }
+
+    @Test
+    fun aNewFileGivenAReusedKeyIsHashedNotMoved() =
+        runTest {
+            val a = file("snes/a.sfc", A)
+            scan("snes")
+            val old = row("snes", "a.sfc")
+            assertTrue(a.delete())
+            val b = file("snes/b.sfc", A.reversedArray())
+            b.setLastModified(old.modified)
+            storage.keys["snes/b.sfc"] = checkNotNull(old.fileKey)
+            scan("snes")
+            assertNotEquals(old.id, row("snes", "b.sfc").id)
+            assertEquals(sha1(A.reversedArray()), row("snes", "b.sfc").entries.single().sha1)
+        }
+
+    @Test
+    fun aFileThatCantBeReadKeepsAnErrorAndNoSample() =
+        runTest {
+            file("snes/a.sfc")
+            storage.failRead = "snes/a.sfc"
+            scan("snes")
+            assertNotNull(row("snes", "a.sfc").error)
+            assertNull(row("snes", "a.sfc").sample)
+        }
+
+    @Test
+    fun aRootLostDuringTheWalkPrunesNothing() =
+        runTest {
+            file("snes/a.sfc")
+            file("snes/sub/b.sfc")
+            scan("snes")
+            storage.vanishOn = "snes/sub"
+            val scanId = scan("snes")
+            assertEquals(listOf("a.sfc", "sub/b.sfc"), rows("snes").map { it.relPath })
+            assertEquals(false, library.scans.folder(root.id, "snes")?.complete)
+            assertEquals(scanId, library.scans.folder(root.id, "snes")?.scanId)
         }
 
     @Test
@@ -187,7 +226,7 @@ class ScanStepsTest {
             assertEquals(listOf("old/a.sfc"), rows("snes").map { it.relPath })
             assertNotEquals(id, row("snes", "old/a.sfc").id)
             assertNull(row("snes", "old/a.sfc").fileKey)
-            assertEquals(1, storage.opened.size)
+            assertEquals(setOf(File(libDir, "snes/old/a.sfc").path), storage.opened.toSet())
         }
 
     @Test
@@ -380,26 +419,47 @@ class ScanStepsTest {
         private val inner: Storage,
     ) : Storage by inner {
         val opened = mutableListOf<String>()
+        val keys = mutableMapOf<String, String>()
         var failList: String? = null
         var failRead: String? = null
         var dropKeys = false
 
+        /** Lists this folder as empty, as a provider does once its card is pulled, and from then on nothing exists. */
+        var vanishOn: String? = null
+        private var gone = false
+
         override fun list(dir: Ref): List<Entry> {
             if (failList?.let { dir.id.endsWith("/$it") } == true) throw StorageException("denied")
-            return inner.list(dir).map { if (dropKeys) it.copy(fileKey = null) else it }
+            if (vanishOn?.let { dir.id.endsWith("/$it") } == true) gone = true
+            if (gone) return emptyList()
+            return inner.list(dir).map(::rekey)
         }
 
-        override fun stat(ref: Ref): Entry? = inner.stat(ref)?.let { if (dropKeys) it.copy(fileKey = null) else it }
+        override fun stat(ref: Ref): Entry? = if (gone) null else inner.stat(ref)?.let(::rekey)
 
         override fun openRead(ref: Ref): InputStream {
-            if (failRead?.let { ref.id.endsWith("/$it") } == true) throw StorageException("denied")
+            fail(ref)
             opened += ref.id
             return inner.openRead(ref)
         }
 
         override fun openChannel(ref: Ref): SeekableByteChannel {
+            fail(ref)
             opened += ref.id
             return inner.openChannel(ref)
+        }
+
+        private fun fail(ref: Ref) {
+            if (failRead?.let { ref.id.endsWith("/$it") } == true) throw StorageException("denied")
+        }
+
+        private fun rekey(entry: Entry): Entry {
+            val key = keys.entries.firstOrNull { entry.ref.id.endsWith("/${it.key}") }?.value
+            return when {
+                dropKeys -> entry.copy(fileKey = null)
+                key != null -> entry.copy(fileKey = key)
+                else -> entry
+            }
         }
     }
 
