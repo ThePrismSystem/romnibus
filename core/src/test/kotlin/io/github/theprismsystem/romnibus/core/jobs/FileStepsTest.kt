@@ -181,6 +181,21 @@ class FileStepsTest {
             assertFailsWith<NotFoundException> { steps.run(context, MoveStep(volumes.dir(), "a.bin", volumes.dir())) }
         }
 
+    // DATs publish hashes in either case, so a step planned from an uppercase one still matches.
+    @Test
+    fun aHashInUppercaseMatches() =
+        runTest {
+            val content = bytes(100)
+            val step = copyOf(content).let { it.copy(sha1 = it.sha1.uppercase()) }
+
+            steps.run(context, step)
+            val copy = FileCheck(step.targetDir, "a.bin", 100, step.sha1)
+            steps.run(context, DeleteStep(step.sourceDir, "a.bin", 100, step.sha1, copy))
+
+            assertTrue(steps.isDone(step))
+            assertNull(volumes.read(step.sourceDir, "a.bin"))
+        }
+
     @Test
     fun deleteRemovesTheFileWhenItStillMatches() =
         runTest {

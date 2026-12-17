@@ -115,7 +115,8 @@ class FileSteps(
         sha1: String,
     ): Boolean {
         val ref = storage.child(dir, name) ?: return false
-        return storage.stat(ref)?.size == size && storage.openRead(ref).use(Hashing::sha1) == sha1
+        val sameSize = storage.stat(ref)?.size == size
+        return sameSize && storage.openRead(ref).use(Hashing::sha1).equals(sha1, ignoreCase = true)
     }
 
     private fun exists(
