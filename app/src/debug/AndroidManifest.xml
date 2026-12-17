@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <application>
+    <!-- Cleartext to this device only, for the instrumented tests' local server. -->
+    <application android:networkSecurityConfig="@xml/network_security_config">
         <!-- Two fake volumes for SafStorageTest. Disabled, so it never shows in the system
              picker; the test enables it. -->
         <provider
