@@ -1,10 +1,11 @@
 ---
 # romnibus-sw7t
 title: Library
-status: draft
+status: todo
 type: milestone
+priority: normal
 created_at: 2026-12-17T01:16:33Z
-updated_at: 2026-12-17T01:16:33Z
+updated_at: 2026-12-17T08:12:34Z
 blocked_by:
     - romnibus-r827
     - romnibus-9zb9

@@ -3,11 +3,14 @@
 extend-exclude = ["pnpm-lock.yaml", "package-lock.json", "*.lock"]
 
 [default]
-# Bean ids are random: romnibus-teh9 isn't a typo of "the".
-extend-ignore-re = ["romnibus-[0-9a-z]{4}"]
+# Bean ids are random: romnibus-teh9 isn't a typo of "the". GoodTools names carry region and
+# flag codes in parentheses, such as (UE) for USA and Europe.
+extend-ignore-re = ["romnibus-[0-9a-z]{4}", "\\([A-Z]{1,4}\\)"]
 
 [default.extend-words]
 # libretro-database's metadata folder is named metadat.
 metadat = "metadat"
 # wdth is the OpenType tag for a font's width axis.
 wdth = "wdth"
+# iNES is the NES ROM header format, and HeaderRule.INES is named after it.
+ines = "ines"
