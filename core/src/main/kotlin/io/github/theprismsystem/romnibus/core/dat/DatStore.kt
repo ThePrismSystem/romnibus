@@ -119,7 +119,7 @@ class DatStore(
 
     fun game(gameId: Long): DatGameRow = queries.gameById(gameId, ::DatGameRow).executeAsOne()
 
-    /** Games in [datName] with a ROM of this CRC32 and size, in DAT order. */
+    /** Games in [datName] that list a ROM of this CRC32 and size as their own (not merged), in DAT order. */
     fun gamesWithRom(
         datName: String,
         crc32: String,

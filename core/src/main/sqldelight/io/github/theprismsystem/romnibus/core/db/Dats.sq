@@ -113,9 +113,11 @@ ORDER BY dat_game.id LIMIT 1;
 gameById:
 SELECT id, name, description, cloneof, romof, is_bios, year, manufacturer FROM dat_game WHERE id = ?;
 
+-- Only ROMs a game lists as its own: a merged ROM comes from a parent or BIOS.
 gamesWithRom:
 SELECT DISTINCT dat_rom.game_id FROM dat_rom JOIN dat_game ON dat_game.id = dat_rom.game_id
 WHERE dat_game.dat_id = (SELECT id FROM dat WHERE dat.name = :datName) AND dat_rom.crc32 = :crc32 AND dat_rom.size = :size
+  AND dat_rom.merge IS NULL
 ORDER BY dat_rom.game_id;
 
 romsOf:

@@ -241,6 +241,37 @@ class ArcadeMatcherTest {
         assertNull(id.misfile)
     }
 
+    @Test
+    fun aSetHoldingItsBiosRomsIsNotTheBios() {
+        // A fully non-merged Neo Geo zip carries the BIOS ROMs beside the game's own.
+        for (stem in listOf("aof", "artoffighting")) {
+            assertEquals("aof", fbneo.match(entries("aof"), stem)?.set, stem)
+        }
+    }
+
+    @Test
+    fun aMergedParentZipIsTheParent() {
+        importXml(
+            """<?xml version="1.0"?><datafile><header><name>Merged</name></header>
+<game name="p"><rom name="p1" size="16" crc="000000a1"/><rom name="g1" size="16" crc="000000a2"/>""" +
+                """<rom name="g2" size="16" crc="000000a3"/></game>
+<game name="c" cloneof="p" romof="p">""" +
+                """<rom name="c1" size="16" crc="000000b1"/><rom name="c2" size="16" crc="000000b2"/>""" +
+                """<rom name="g1" merge="g1" size="16" crc="000000a2"/><rom name="g2" merge="g2" size="16" crc="000000a3"/></game>
+</datafile>""",
+        )
+        // A merged set keeps the clone's ROMs in the parent's zip, so the clone has more ROMs present.
+        val zip = listOf("000000a1", "000000a2", "000000a3", "000000b1", "000000b2").map { EntryHash(it, 16, it) }
+        assertEquals("p", ArcadeMatcher(dats, "Merged").match(zip, "p")?.set)
+    }
+
+    @Test
+    fun onlyAGamesOwnRomsMakeItACandidate() {
+        // Every Neo Geo game lists the BIOS ROMs as merged; only the BIOS itself owns them.
+        val neogeo = checkNotNull(dats.gameByName(FBNEO, "neogeo")).id
+        assertEquals(listOf(neogeo), dats.gamesWithRom(FBNEO, "91b64be3", 131072))
+    }
+
     private companion object {
         const val FBNEO = "FinalBurn Neo - Arcade Games"
     }

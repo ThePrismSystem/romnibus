@@ -52,6 +52,10 @@ private class Coverage {
     var ownMatched = 0
     var parentTotal = 0
     var parentMatched = 0
+    var biosMatched = 0
+
+    /** Every ROM of the set the zip holds, BIOS ROMs included, though those don't count toward its status. */
+    val present get() = ownMatched + parentMatched + biosMatched
 
     fun status(): SetStatus =
         when {
@@ -67,9 +71,10 @@ class ArcadeMatcher(
     val datName: String,
 ) {
     /**
-     * The set whose own ROMs the entries cover best: most ROMs present, then fewest of its own missing, then the one
-     * named like [fileStem], then a parent over a clone, then the first in DAT order. With no ROM in common, the set
-     * named [fileStem], if any.
+     * The best set for the entries: one named like [fileStem] with none of its own ROMs missing, then the one with the
+     * most of its ROMs present (BIOS and parent ROMs too, so a non-merged zip isn't taken for its BIOS), then fewest of
+     * its own missing, then named like [fileStem], then a parent over a clone, then the first in DAT order. A set
+     * qualifies only with at least one of its own ROMs present. With none, the set named [fileStem], if any.
      */
     fun match(
         entries: List<EntryHash>,
@@ -85,7 +90,8 @@ class ArcadeMatcher(
                 .filter { (_, coverage) -> coverage.ownMatched > 0 }
                 .maxWithOrNull(
                     compareBy<Pair<DatGameRow, Coverage>>(
-                        { (_, c) -> c.ownMatched + c.parentMatched },
+                        { (game, c) -> game.name.equals(fileStem, ignoreCase = true) && c.ownMatched == c.ownTotal },
+                        { (_, c) -> c.present },
                         { (_, c) -> -(c.ownTotal - c.ownMatched) },
                         { (game, _) -> game.name.equals(fileStem, ignoreCase = true) },
                         { (game, _) -> game.cloneof == null },
@@ -137,10 +143,11 @@ class ArcadeMatcher(
                 .orEmpty()
         val coverage = Coverage()
         for (rom in dats.roms(game.id)) {
-            val key = rom.crc32?.let { RomKey(it, rom.size) }
-            if (key == null || key in bios) continue
+            val key = rom.crc32?.let { RomKey(it, rom.size) } ?: continue
             val present = if (key in zip) 1 else 0
-            if (game.cloneof != null && (key in parent || rom.merge != null)) {
+            if (key in bios) {
+                coverage.biosMatched += present
+            } else if (game.cloneof != null && (key in parent || rom.merge != null)) {
                 coverage.parentTotal++
                 coverage.parentMatched += present
             } else if (rom.merge == null) {
@@ -181,9 +188,9 @@ fun chooseArcadeDat(
             val status = matcher.match(file.entries, file.name.substringBeforeLast('.'))?.status
             status == SetStatus.Complete || status == SetStatus.SplitNeedsParent
         }
+    // Counted once per DAT: matching a whole folder is the expensive part.
     return candidates
-        .withIndex()
-        .maxWithOrNull(compareBy({ runnable(it.value.second) }, { -it.index }))
-        ?.value
+        .mapIndexed { index, (id, matcher) -> Triple(id, runnable(matcher), index) }
+        .maxWithOrNull(compareBy({ it.second }, { -it.third }))
         ?.first
 }
