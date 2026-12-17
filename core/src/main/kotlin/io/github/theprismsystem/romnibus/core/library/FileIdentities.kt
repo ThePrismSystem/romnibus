@@ -47,19 +47,17 @@ class FileIdentities internal constructor(
             identities.forEach { (id, identity) -> set(id, identity) }
         }
 
-    fun get(fileId: Long): Identity? = queries.identity(fileId).executeAsOneOrNull()?.let(::toIdentity)
-
-    private fun toIdentity(row: File_identity) =
-        with(row) {
-            Identity(
-                kind = kind,
-                datGame = dat_game,
-                datRom = dat_rom,
-                exactContent = exact,
-                altKind = alt?.let { LibraryJson.decodeFromString(AltKind.serializer(), it) },
-                misfile = misfile_folder?.let { folder -> misfile_reason?.let { Misfile(folder, it) } },
-                arcade = arcade?.let { LibraryJson.decodeFromString(ArcadeMatch.serializer(), it) },
-                disc = disc?.let { LibraryJson.decodeFromString(DiscMatch.serializer(), it) },
-            )
-        }
+    fun get(fileId: Long): Identity? = queries.identity(fileId).executeAsOneOrNull()?.toIdentity()
 }
+
+internal fun File_identity.toIdentity() =
+    Identity(
+        kind = kind,
+        datGame = dat_game,
+        datRom = dat_rom,
+        exactContent = exact,
+        altKind = alt?.let { LibraryJson.decodeFromString(AltKind.serializer(), it) },
+        misfile = misfile_folder?.let { folder -> misfile_reason?.let { Misfile(folder, it) } },
+        arcade = arcade?.let { LibraryJson.decodeFromString(ArcadeMatch.serializer(), it) },
+        disc = disc?.let { LibraryJson.decodeFromString(DiscMatch.serializer(), it) },
+    )

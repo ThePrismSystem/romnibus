@@ -224,3 +224,17 @@ SELECT * FROM file_identity WHERE file_id = ?;
 
 deleteIdentities:
 DELETE FROM file_identity;
+
+filesInPlatforms:
+SELECT * FROM library_file WHERE platform IN ? ORDER BY root_id, folder, rel_path;
+
+identitiesInPlatforms:
+SELECT * FROM file_identity WHERE file_id IN (SELECT id FROM library_file WHERE platform IN ?);
+
+tracksOf:
+SELECT * FROM library_file WHERE disc_id = ? AND kind = 'TRACK' ORDER BY rel_path;
+
+-- One line per file for the platform tabs' counts, without the hashes.
+fileSummaries:
+SELECT f.platform, f.kind, i.kind AS match_kind, i.dat_game, f.rel_path
+FROM library_file f LEFT JOIN file_identity i ON i.file_id = f.id;

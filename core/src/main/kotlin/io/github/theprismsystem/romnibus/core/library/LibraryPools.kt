@@ -29,5 +29,6 @@ object LibraryPools {
             ?.folder ?: target
     }
 
-    private fun poolOf(folder: String) = Platforms.all[folder]?.let { it.pool ?: it.folder } ?: folder
+    /** The pool [folder] belongs to: its platform's pool, else the platform's own folder, else [folder]. */
+    fun poolOf(folder: String) = Platforms.all[folder]?.let { it.pool ?: it.folder } ?: folder
 }
