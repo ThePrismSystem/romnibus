@@ -25,7 +25,7 @@ internal data class ScanTarget(
 /**
  * One run of a folder step. Each file the walk finds keeps its stored hashes when its size, modification time and
  * hash fingerprint are unchanged; a file found by its file key where a row's file used to be takes that row; anything
- * else is hashed. Disc sheets are read again only when something in the folder changed or the step is resuming.
+ * else is hashed. Disc sheets are read again only when something in the folder changed or its last walk never finished.
  */
 internal class FolderScanner(
     private val storage: Storage,
@@ -42,7 +42,10 @@ internal class FolderScanner(
 
     suspend fun scan() {
         val walk = walk()
-        val resuming = library.scans.seenIn(step.rootId, step.folder, step.scanId) > 0
+        // A row seen after the folder's last finished walk means a step stopped partway, maybe before linking tracks.
+        val unfinished =
+            library.scans.lastSeen(step.rootId, step.folder) >
+                (library.scans.folder(step.rootId, step.folder)?.scanId ?: 0)
         val seen = mutableMapOf<String, Long>()
         var changed = false
         for (candidate in walk.candidates) {
@@ -52,7 +55,8 @@ internal class FolderScanner(
             changed = changed || touched
         }
         val rows = library.files.inFolder(step.rootId, step.folder)
-        if (changed || resuming || rows.any { it.id !in seen.values }) linkTracks(walk, seen, rows)
+        val seenIds = seen.values.toSet()
+        if (changed || unfinished || rows.any { it.id !in seenIds }) linkTracks(walk, seen, rows)
         val error = walk.errors.joinToString("\n").ifEmpty { null }
         library.scans.finishFolder(step.rootId, step.folder, step.scanId, walk.complete, error)
     }

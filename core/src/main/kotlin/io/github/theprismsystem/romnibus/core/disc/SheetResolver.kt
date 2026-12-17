@@ -23,11 +23,15 @@ data class ResolvedSheet(
 class SheetResolver(
     private val storage: Storage,
 ) {
+    private val listings = mutableMapOf<Ref, List<Entry>>()
+
     /**
      * Reads the sheet [sheetName] in [dir] from its [bytes]. They're UTF-8 when they decode as UTF-8. Otherwise they're
      * whichever of windows-1252 and Shift_JIS names more files that exist, windows-1252 on a tie, since sheets written
      * by older Windows tools use the system code page. A `\` in a name separates folders, and a name that doesn't match
-     * exactly matches ignoring case. A name leading out of [dir] with `..` resolves to null.
+     * exactly matches ignoring case. Each name resolves to the file's name as listed, even where the file system finds
+     * a name in any case. A name leading out of [dir] with `..` resolves to null. Listings are kept for the resolver's
+     * life, so use one per scan of a folder.
      */
     fun resolve(
         dir: Ref,
@@ -62,8 +66,6 @@ class SheetResolver(
     private inner class Lookup(
         private val dir: Ref,
     ) {
-        private val listings = mutableMapOf<Ref, List<Entry>>()
-
         fun tracks(names: List<String>) = names.map { SheetTrack(it, find(it)) }
 
         private fun find(name: String): Ref? {
@@ -80,14 +82,13 @@ class SheetResolver(
         private fun child(
             at: Ref,
             name: String,
-        ): Ref? =
-            storage.child(at, name)
-                ?: listings
-                    .getOrPut(
-                        at,
-                    ) { storage.list(at) }
-                    .firstOrNull { it.name.equals(name, ignoreCase = true) }
-                    ?.ref
+        ): Ref? {
+            val listing = listings.getOrPut(at) { storage.list(at) }
+            return (
+                listing.firstOrNull { it.name == name }
+                    ?: listing.firstOrNull { it.name.equals(name, ignoreCase = true) }
+            )?.ref
+        }
     }
 
     private companion object {
