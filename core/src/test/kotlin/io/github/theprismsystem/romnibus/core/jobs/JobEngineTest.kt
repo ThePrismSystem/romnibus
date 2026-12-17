@@ -232,4 +232,76 @@ class JobEngineTest {
             assertEquals(StepState.PLANNED, journal.steps(id)[0].state)
             assertEquals(emptyList(), volumes.names(move.to))
         }
+
+    @Test
+    fun aSpecThatCantBeReadFailsItsJobAndTheQueueGoesOn() =
+        runTest {
+            val engine = engine()
+            val broken = journal.plan("move", BatchId.random(), listOf("""{"op":"teleport"}"""))
+            clock.advance(Duration.ofSeconds(1))
+            val move = moveAcrossVolumes()
+            val next = engine.enqueue("move", BatchId.random(), move.steps)
+
+            engine.runQueued()
+
+            assertEquals(JobState.FAILED, journal.job(broken)?.state)
+            assertTrue(
+                journal
+                    .steps(broken)[0]
+                    .error
+                    .orEmpty()
+                    .isNotEmpty(),
+            )
+            assertEquals(JobState.DONE, journal.job(next)?.state)
+        }
+
+    @Test
+    fun anErrorThatIsntIoFailsTheJob() =
+        runTest {
+            val move = moveAcrossVolumes()
+            val gone = Fault(1) { throw IllegalStateException("the provider went away") }
+            val engine = engine(FaultyStorage(volumes.storage, calls = gone))
+            val id = engine.enqueue("move", BatchId.random(), move.steps)
+
+            engine.runQueued()
+
+            assertEquals(JobState.FAILED, journal.job(id)?.state)
+            assertEquals("the provider went away", journal.steps(id)[0].error)
+            assertContentEquals(move.content, volumes.read(move.from, "a.bin"))
+        }
+
+    @Test
+    fun reconcileFailsAJobItCantSettleAndGoesOn() {
+        val engine = engine()
+        val broken = journal.plan("move", BatchId.random(), listOf("""{"op":"teleport"}"""))
+        journal.moveJob(broken, setOf(JobState.QUEUED), JobState.RUNNING)
+        journal.startStep(broken, 0)
+        clock.advance(Duration.ofSeconds(1))
+        val next = engine.enqueue("move", BatchId.random(), moveAcrossVolumes().steps)
+
+        val queued = engine.reconcile()
+
+        assertEquals(JobState.FAILED, journal.job(broken)?.state)
+        assertEquals(StepState.FAILED, journal.steps(broken)[0].state)
+        assertEquals(listOf(next), queued.map { it.id })
+    }
+
+    @Test
+    fun cancellingStopsBeforeTheNextStep() =
+        runTest {
+            val dir = volumes.dir()
+            listOf("a", "c", "e").forEach { volumes.write(dir, it, bytes(1)) }
+            val renames = listOf(RenameStep(dir, "a", "b"), RenameStep(dir, "c", "d"), RenameStep(dir, "e", "f"))
+            lateinit var running: Job
+            // A rename never suspends, so only a check between steps can stop the job.
+            val cancel = Fault(1) { running.cancel() }
+            val engine = engine(FaultyStorage(volumes.storage, calls = cancel))
+            val id = engine.enqueue("rename", BatchId.random(), renames)
+
+            running = launch(start = CoroutineStart.LAZY) { engine.runQueued() }
+            running.join()
+
+            assertEquals(JobState.RUNNING, journal.job(id)?.state)
+            assertEquals(listOf(StepState.DONE, StepState.PLANNED, StepState.PLANNED), stepStates(id))
+        }
 }

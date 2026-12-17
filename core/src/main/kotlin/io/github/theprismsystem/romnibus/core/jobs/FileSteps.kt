@@ -41,10 +41,12 @@ class FileSteps(
             is RenameStep -> {
                 requireExists(spec.dir, spec.from)
                 storage.rename(spec.dir, spec.from, spec.to)
+                requireLanded(spec.dir, spec.to)
             }
             is MoveStep -> {
                 requireExists(spec.fromDir, spec.name)
                 storage.move(spec.fromDir, spec.name, spec.toDir)
+                requireLanded(spec.toDir, spec.name)
             }
             is DeleteStep -> delete(spec)
         }
@@ -59,6 +61,7 @@ class FileSteps(
         val temp = tempName(context)
         writeVerified(source, step, temp)
         storage.rename(step.targetDir, temp, step.targetName)
+        requireLanded(step.targetDir, step.targetName)
     }
 
     // Writes the copy under its temp name and checks it against the plan. A copy that fails
@@ -98,6 +101,10 @@ class FileSteps(
         if (!matches(step.dir, step.name, step.size, step.sha1)) {
             throw VerificationException("${step.name} changed since it was planned")
         }
+        val copy = step.copy
+        if (copy != null && !matches(copy.dir, copy.name, copy.size, copy.sha1)) {
+            throw VerificationException("${step.name} wasn't deleted: its copy ${copy.name} is missing or changed")
+        }
         storage.delete(step.dir, step.name)
     }
 
@@ -121,6 +128,15 @@ class FileSteps(
         name: String,
     ) {
         if (exists(dir, name)) throw TargetExistsException(name)
+    }
+
+    // A SAF provider may give a renamed or moved file another name, such as "a (1).bin", instead
+    // of failing, so the step only counts once the file is under the name it planned.
+    private fun requireLanded(
+        dir: Ref,
+        name: String,
+    ) {
+        if (!exists(dir, name)) throw VerificationException("storage didn't put the file at $name")
     }
 
     private fun requireExists(

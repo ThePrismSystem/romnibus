@@ -2,6 +2,8 @@ package io.github.theprismsystem.romnibus.core.jobs
 
 import io.github.theprismsystem.romnibus.core.storage.CrossVolumeException
 import io.github.theprismsystem.romnibus.core.storage.NotFoundException
+import io.github.theprismsystem.romnibus.core.storage.Ref
+import io.github.theprismsystem.romnibus.core.storage.Storage
 import io.github.theprismsystem.romnibus.core.storage.TargetExistsException
 import io.github.theprismsystem.romnibus.core.storage.VerificationException
 import kotlinx.coroutines.test.runTest
@@ -209,4 +211,80 @@ class FileStepsTest {
 
         assertTrue(steps.isDone(DeleteStep(dir, "a.bin", 20, sha1(bytes(20)))))
     }
+
+    @Test
+    fun deleteRemovesTheFileWhenItsCopyStillMatches() =
+        runTest {
+            val dir = volumes.dir()
+            val other = volumes.dir("b")
+            volumes.write(dir, "a.bin", bytes(20))
+            volumes.write(other, "a.bin", bytes(20))
+            val copy = FileCheck(other, "a.bin", 20, sha1(bytes(20)))
+
+            steps.run(context, DeleteStep(dir, "a.bin", 20, sha1(bytes(20)), copy))
+
+            assertNull(volumes.read(dir, "a.bin"))
+        }
+
+    @Test
+    fun deleteRefusesWhenTheCopyItLeavesIsGone() =
+        runTest {
+            val dir = volumes.dir()
+            volumes.write(dir, "a.bin", bytes(20))
+            val copy = FileCheck(volumes.dir("b"), "a.bin", 20, sha1(bytes(20)))
+
+            assertFailsWith<VerificationException> {
+                steps.run(context, DeleteStep(dir, "a.bin", 20, sha1(bytes(20)), copy))
+            }
+            assertContentEquals(bytes(20), volumes.read(dir, "a.bin"))
+        }
+
+    /** Lands every rename and move under another name, as a SAF provider may on a name it dislikes. */
+    private class LandsElsewhere(
+        private val delegate: Storage,
+    ) : Storage by delegate {
+        override fun rename(
+            dir: Ref,
+            name: String,
+            newName: String,
+        ): Ref = delegate.rename(dir, name, "$newName (1)")
+
+        override fun move(
+            fromDir: Ref,
+            name: String,
+            toDir: Ref,
+        ): Ref {
+            delegate.move(fromDir, name, toDir)
+            return delegate.rename(toDir, name, "$name (1)")
+        }
+    }
+
+    private val elsewhere by lazy { FileSteps(LandsElsewhere(volumes.storage), bufferSize = 4096) }
+
+    @Test
+    fun aCopyThatLandsUnderAnotherNameFails() =
+        runTest {
+            val step = copyOf(bytes(100))
+
+            assertFailsWith<VerificationException> { elsewhere.run(context, step) }
+            assertFalse(steps.isDone(step))
+        }
+
+    @Test
+    fun aRenameThatLandsUnderAnotherNameFails() =
+        runTest {
+            val dir = volumes.dir()
+            volumes.write(dir, "a.bin", bytes(5))
+
+            assertFailsWith<VerificationException> { elsewhere.run(context, RenameStep(dir, "a.bin", "b.bin")) }
+        }
+
+    @Test
+    fun aMoveThatLandsUnderAnotherNameFails() =
+        runTest {
+            val from = volumes.dir()
+            volumes.write(from, "a.bin", bytes(5))
+
+            assertFailsWith<VerificationException> { elsewhere.run(context, MoveStep(from, "a.bin", volumes.dir())) }
+        }
 }
