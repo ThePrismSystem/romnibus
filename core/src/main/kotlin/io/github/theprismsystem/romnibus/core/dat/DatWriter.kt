@@ -104,6 +104,7 @@ internal class DatWriter(
             if (source == DatSource.DATA_PACK &&
                 queries.activeDat(name).executeAsOneOrNull()?.source == DatSource.IMPORTED
             ) {
+                queries.retireStaging(name, DatSource.DATA_PACK)
                 throw KeptImportedSignal(name)
             }
             val staged = queries.stagingDat(name, source, sha256).executeAsOneOrNull()
@@ -133,6 +134,8 @@ internal class DatWriter(
             db.transaction {
                 queries.retireActive(name)
                 queries.activate(datId)
+                // A pack import of this name staged before the user's DAT arrived would never finish now.
+                if (source == DatSource.IMPORTED) queries.retireStaging(name, DatSource.DATA_PACK)
             }
             sweep()
             return checkNotNull(queries.activeDat(name).executeAsOneOrNull()).let {

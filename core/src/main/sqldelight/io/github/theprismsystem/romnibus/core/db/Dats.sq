@@ -68,6 +68,10 @@ SELECT id, games_done FROM dat WHERE state = 'STAGING' AND name = ? AND source =
 retireOtherStaging:
 UPDATE dat SET state = 'RETIRED' WHERE state = 'STAGING' AND name = ? AND source = ? AND id != ?;
 
+-- Staged pack imports of a name the user's own DAT now holds: nothing will finish them.
+retireStaging:
+UPDATE dat SET state = 'RETIRED' WHERE state = 'STAGING' AND name = ? AND source = ?;
+
 setGamesDone:
 UPDATE dat SET games_done = ? WHERE id = ?;
 

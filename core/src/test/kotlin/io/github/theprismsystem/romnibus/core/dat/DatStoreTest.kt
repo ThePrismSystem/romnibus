@@ -238,6 +238,22 @@ class DatStoreTest {
     }
 
     @Test
+    fun aKilledDataPackImportLeavesNothingOnceTheUserImports() {
+        // A pack import killed partway, then the user imports the official DAT of that name.
+        val pack = generated(1_200, name = "Test")
+        assertFailsWith<IOException> {
+            store.import(failingAfter(pack, offsetOfGame(pack, 700)), DatSource.DATA_PACK, sha256Of(pack))
+        }
+        importText(clrMamePro("official", "Official Game" to "00000001"))
+        assertEquals(1L, rowCount("dat"))
+        assertEquals(1L, rowCount("dat_game"))
+        // A later pack import of those bytes is kept out and leaves nothing behind either.
+        assertEquals(ImportResult.KeptImported("Test"), store.importBytes(pack, DatSource.DATA_PACK))
+        assertEquals(1L, rowCount("dat"))
+        assertEquals(1L, rowCount("dat_game"))
+    }
+
+    @Test
     fun anImportedDatReplacesADataPackOne() {
         importText(clrMamePro("pack", "Pack Game" to "00000002"), DatSource.DATA_PACK)
         importText(clrMamePro("official", "Official Game" to "00000001"))
