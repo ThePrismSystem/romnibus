@@ -25,7 +25,8 @@ class DiscIdentifier(
 ) {
     /**
      * Each track is looked up in [datName] by SHA-1, or by CRC32 and size. The game holding the most tracks wins, ties
-     * going to DAT order, so an audio track two games share can't decide it. Null when no track matches.
+     * going to DAT order. A track found in more than one game, such as a silent audio track, counts for none, so it
+     * can't decide the game. Null when no track points at a single game.
      */
     fun identify(
         tracks: List<EntryHash>,
@@ -40,8 +41,9 @@ class DiscIdentifier(
             }
         val game =
             hits
-                .flatMap { (_, roms) -> roms.map { it.gameId }.distinct() }
-                .groupingBy { it }
+                .map { (_, roms) -> roms.map { it.gameId }.distinct() }
+                .filter { it.size == 1 }
+                .groupingBy { it.single() }
                 .eachCount()
                 .entries
                 .maxWithOrNull(compareBy({ it.value }, { -it.key }))

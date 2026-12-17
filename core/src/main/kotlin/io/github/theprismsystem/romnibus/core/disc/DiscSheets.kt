@@ -2,7 +2,8 @@ package io.github.theprismsystem.romnibus.core.disc
 
 /** Reads the track files a CUE or GDI sheet names. */
 object DiscSheets {
-    private val CUE_FILE = Regex("""^\s*FILE\s+(?:"([^"]*)"|(\S+))""", RegexOption.IGNORE_CASE)
+    // A name without quotes may hold spaces: it runs to the last word, which is the file type.
+    private val CUE_FILE = Regex("""^\s*FILE\s+(?:"([^"]*)"|(.+?)(?:\s+\S+)?\s*$)""", RegexOption.IGNORE_CASE)
 
     // A track line: number, start sector, type, sector size, then the file name.
     private val GDI_TRACK = Regex("""^\s*\d+\s+\d+\s+\d+\s+\d+\s+(?:"([^"]*)"|(\S+))""")
