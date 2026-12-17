@@ -122,21 +122,87 @@ class PlatformsTest {
 
     @Test
     fun foldersAreUnique() {
-        assertEquals(51, Platforms.all.size)
+        assertEquals(196, Platforms.all.size)
         val error =
             assertFailsWith<IllegalArgumentException> {
                 parsePlatforms(
-                    """{"_sources": {}, "platforms": [{"folder": "a", "kind": "other"}, """ +
-                        """{"folder": "b", "kind": "other"}, {"folder": "a", "kind": "other"}]}""",
+                    """{"_sources": {}, "platforms": [{"folder": "a", "name": "A", "kind": "other"}, """ +
+                        """{"folder": "b", "name": "B", "kind": "other"}, """ +
+                        """{"folder": "a", "name": "A", "kind": "other"}]}""",
                 )
             }
         assertEquals("Folders appear twice: [a]", error.message)
     }
 
     @Test
+    fun everyEsDeAndroidSystemHasAPlatform() {
+        val missing = names("/esde-android-systems.txt").filterNot { it in Platforms.all }
+        assertEquals(emptyList<String>(), missing)
+    }
+
+    @Test
+    fun rommSlugsAreRommPlatforms() {
+        val slugs = names("/romm-slugs.txt").toSet()
+        assertEquals(
+            emptyList<String>(),
+            Platforms.all.values
+                .mapNotNull { it.romm }
+                .filterNot { it in slugs },
+        )
+    }
+
+    @Test
+    fun everyPlatformHasANameAndDottedExtensions() {
+        for (platform in Platforms.all.values) {
+            assertTrue(platform.name.isNotBlank(), platform.folder)
+            assertTrue(platform.extensions.all { it.startsWith('.') && it == it.lowercase() }, platform.folder)
+            assertEquals(platform.extensions.distinct().sorted(), platform.extensions, platform.folder)
+        }
+    }
+
+    @Test
+    fun forFolderIgnoresCase() {
+        assertEquals("snes", Platforms.forFolder("SNES")?.folder)
+        assertEquals("gc", Platforms.forFolder("Gc")?.folder)
+    }
+
+    @Test
+    fun forFolderReadsRommSlugs() {
+        assertEquals("gc", Platforms.forFolder("ngc")?.folder)
+        assertEquals("atari800", Platforms.forFolder("atari8bit")?.folder)
+        assertEquals("genesis", Platforms.forFolder("genesis")?.folder)
+        assertEquals("pcenginecd", Platforms.forFolder("TurboGrafx-CD")?.folder)
+    }
+
+    @Test
+    fun forFolderOfAnUnknownNameIsNull() = assertNull(Platforms.forFolder("not-a-system"))
+
+    @Test
+    fun rommLayoutUsesRommSlugs() {
+        val romm =
+            mapOf("gc" to "ngc", "atari800" to "atari8bit", "snesna" to "snes", "sfc" to "sfam", "psx" to "psx")
+        for ((folder, slug) in romm) assertEquals(slug, platform(folder).folderIn(FolderLayout.ROMM), folder)
+        assertEquals("gc", platform("gc").folderIn(FolderLayout.ES_DE))
+        assertEquals("androidapps", platform("androidapps").folderIn(FolderLayout.ROMM))
+    }
+
+    @Test
+    fun appFoldersAreApps() {
+        for (folder in listOf("androidapps", "kodi", "steam")) assertEquals(PlatformKind.APPS, platform(folder).kind)
+    }
+
+    private fun names(resource: String): List<String> =
+        checkNotNull(javaClass.getResourceAsStream(resource)) { "$resource is missing" }
+            .bufferedReader()
+            .readLines()
+            .filterNot { it.isBlank() || it.startsWith("#") }
+
+    @Test
     fun anUnknownFieldIsRefused() {
         assertFailsWith<SerializationException> {
-            parsePlatforms("""{"_sources": {}, "platforms": [{"folder": "a", "kind": "other", "nointro": "X"}]}""")
+            parsePlatforms(
+                """{"_sources": {}, "platforms": [{"folder": "a", "name": "A", "kind": "other", "nointro": "X"}]}""",
+            )
         }
     }
 }

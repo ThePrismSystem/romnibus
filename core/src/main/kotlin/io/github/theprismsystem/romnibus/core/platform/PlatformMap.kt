@@ -21,7 +21,14 @@ enum class PlatformKind {
 
     @SerialName("other")
     OTHER,
+
+    /** Folders of app and game shortcuts, such as androidapps and steam, that Romnibus leaves alone. */
+    @SerialName("apps")
+    APPS,
 }
+
+/** The folder names a library uses: ES-DE's, the default, or RomM's. */
+enum class FolderLayout { ES_DE, ROMM }
 
 @Serializable
 enum class ArcadeDatId {
@@ -44,8 +51,15 @@ enum class ArcadeDatId {
 /** One ROM folder and what identifies its files: its DAT, header rules, pool, and ids at metadata providers. */
 @Serializable
 data class PlatformMap(
+    /** The ES-DE folder name. */
     val folder: String,
+    /** ES-DE's full name for the system. */
+    val name: String,
     val kind: PlatformKind,
+    /** The extensions ES-DE accepts in the folder, lowercase with the dot. */
+    val extensions: List<String> = emptyList(),
+    /** RomM's slug for the platform, or null when RomM has none. */
+    val romm: String? = null,
     /** The No-Intro or Redump DAT's header name. */
     val dat: String? = null,
     val retool: String? = null,
@@ -66,4 +80,10 @@ data class PlatformMap(
     val hashRules: HashRules get() = HashRules(headerRule, n64, gb)
 
     fun samePool(other: PlatformMap): Boolean = folder == other.folder || (pool != null && pool == other.pool)
+
+    fun folderIn(layout: FolderLayout): String =
+        when (layout) {
+            FolderLayout.ES_DE -> folder
+            FolderLayout.ROMM -> romm ?: folder
+        }
 }
