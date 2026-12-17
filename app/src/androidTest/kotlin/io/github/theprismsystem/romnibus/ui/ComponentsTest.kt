@@ -5,13 +5,24 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
@@ -19,6 +30,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.theprismsystem.romnibus.core.view.ButtonLayout
@@ -35,7 +49,17 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+
+/** How the text of [this] node was laid out. */
+private fun SemanticsNode.layout(): TextLayoutResult {
+    val results = mutableListOf<TextLayoutResult>()
+    config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+    return results.single()
+}
+
+private fun SemanticsNode.layoutLines() = layout().lineCount
 
 @RunWith(AndroidJUnit4::class)
 class ComponentsTest {
@@ -53,6 +77,8 @@ class ComponentsTest {
             PlatformTab("psx", "PS1", Line.PLAYSTATION, 1, 1),
         )
 
+    private fun face(badge: String) = hasTestTag("badge-face") and hasAnyAncestor(hasTestTag(badge))
+
     private fun pixelAt(
         tag: String,
         xDp: Float,
@@ -60,6 +86,147 @@ class ComponentsTest {
         val bitmap = compose.onNodeWithTag(tag).captureToImage().asAndroidBitmap()
         val density = compose.density.density
         return bitmap.getPixel((xDp * density).toInt(), bitmap.height / 2)
+    }
+
+    /** Sets [content] at the given Android font size. */
+    @Composable
+    private fun AtFontScale(
+        scale: Float,
+        content: @Composable () -> Unit,
+    ) = CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, scale), content = content)
+
+    @Test
+    fun thePrimaryHintKeepsItsLineAtFontScaleTwo() {
+        compose.setContent {
+            AtFontScale(2f) {
+                RomnibusTheme(night = false) {
+                    HintBar(
+                        Hints.of(InputArea.TABLE, hasSelection = true),
+                        ButtonLayout.XBOX,
+                        Modifier.width(PANEL_WIDTH.dp).testTag("bar"),
+                    )
+                }
+            }
+        }
+        val scan = compose.onNodeWithText("Scan the library")
+        assertEquals(1, scan.fetchSemanticsNode().layoutLines())
+        val bar = compose.onNodeWithTag("bar").getBoundsInRoot()
+        assertEquals((bar.right - BAR_PADDING.dp).value, scan.getBoundsInRoot().right.value, 1f)
+        compose.onNodeWithTag("bar").saveCapture("hint-bar-2x")
+    }
+
+    @Test
+    fun theLetterIndexFoldsWhenTheLettersDontFit() {
+        val chosen = mutableListOf<Char>()
+        compose.setContent {
+            AtFontScale(2f) {
+                RomnibusTheme(night = false) {
+                    LetterIndex(
+                        current = 'L',
+                        onLetter = { chosen += it },
+                        modifier = Modifier.height(LETTERS.dp).testTag("letters"),
+                    )
+                }
+            }
+        }
+        listOf("#", "L", "Z").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+        compose.onNodeWithText("M").assertDoesNotExist()
+        compose.onNodeWithTag("letters").performTouchInput {
+            click(Offset(centerX, 1f))
+            click(Offset(centerX, bottom - 1f))
+        }
+        assertEquals(listOf('#', 'Z'), chosen)
+        compose.onNodeWithTag("letters").saveCapture("letters-2x")
+    }
+
+    @Test
+    fun theTopBandKeepsItsHeightAtFontScaleTwo() {
+        compose.setContent {
+            AtFontScale(2f) {
+                RomnibusTheme(night = false) {
+                    TopBand(
+                        "SNES",
+                        "788 games in 3,412 files",
+                        tabs,
+                        current = "snes",
+                        modifier = Modifier.width(TOP_WIDTH.dp).testTag("top"),
+                    )
+                }
+            }
+        }
+        compose.onNodeWithTag("top").assertHeightIsEqualTo(TOP_BAND.dp)
+        compose.onNodeWithText("R1").assertIsDisplayed()
+        compose.onNodeWithTag("top").saveCapture("top-2x")
+    }
+
+    @Test
+    fun manyPlatformsLeaveRoomForTheTitleAndR1() {
+        val many = List(MANY) { PlatformTab("p$it", "PLAT$it", Line.OTHER, 1, 1) }
+        compose.setContent {
+            RomnibusTheme(night = false) {
+                TopBand(
+                    "Platform 12",
+                    "1 game in 1 file",
+                    many,
+                    current = "p12",
+                    modifier = Modifier.width(TOP_WIDTH.dp).testTag("top"),
+                )
+            }
+        }
+        val top = compose.onNodeWithTag("top").getBoundsInRoot()
+        val r1 = compose.onNodeWithText("R1").assertIsDisplayed().getBoundsInRoot()
+        assertTrue(r1.right <= top.right, "$r1 inside $top")
+        val title = compose.onNodeWithText("Platform 12").assertIsDisplayed()
+        assertFalse(title.fetchSemanticsNode().layout().isLineEllipsized(0), "the title is cut off")
+        compose.onNodeWithText("PLAT12").assertIsDisplayed()
+        compose.onNodeWithText("PLAT0").assertIsNotDisplayed()
+    }
+
+    @Test
+    fun aSelectedChipKeepsItsTickWhenFocused() {
+        compose.setContent {
+            RomnibusTheme(night = false) {
+                Column {
+                    FacetChip(
+                        "USA",
+                        1,
+                        selected = true,
+                        focused = true,
+                        onClick = {},
+                        modifier = Modifier.testTag("on"),
+                    )
+                    FacetChip(
+                        "Japan",
+                        1,
+                        selected = false,
+                        focused = true,
+                        onClick = {},
+                        modifier = Modifier.testTag("off"),
+                    )
+                }
+            }
+        }
+        compose
+            .onNode(hasTestTag("chip-tick") and hasAnyAncestor(hasTestTag("on")), useUnmergedTree = true)
+            .assertIsDisplayed()
+        compose
+            .onNode(hasTestTag("chip-tick") and hasAnyAncestor(hasTestTag("off")), useUnmergedTree = true)
+            .assertDoesNotExist()
+        compose.onNodeWithTag("on").assertIsSelected()
+    }
+
+    @Test
+    fun badgesHave48dpTargetsAndSayWhichIsCurrent() {
+        compose.setContent {
+            RomnibusTheme(night = false) {
+                Row {
+                    PlatformBadge(tabs[3], current = true, modifier = Modifier.testTag("current"))
+                    PlatformBadge(tabs[4], current = false, modifier = Modifier.testTag("other"))
+                }
+            }
+        }
+        compose.onNodeWithTag("current").assertHeightIsAtLeast(TARGET.dp).assertIsSelected()
+        compose.onNodeWithTag("other").assertHeightIsAtLeast(TARGET.dp).assertIsNotSelected()
     }
 
     @Test
@@ -168,8 +335,8 @@ class ComponentsTest {
                 }
             }
         }
-        compose.onNodeWithTag("current").assertHeightIsEqualTo(CURRENT_BADGE.dp)
-        compose.onNodeWithTag("other").assertHeightIsEqualTo(BADGE.dp)
+        compose.onNode(face("current"), useUnmergedTree = true).assertHeightIsEqualTo(CURRENT_BADGE.dp)
+        compose.onNode(face("other"), useUnmergedTree = true).assertHeightIsEqualTo(BADGE.dp)
     }
 
     @Test
@@ -253,5 +420,6 @@ class ComponentsTest {
         const val TOP_WIDTH = 960
         const val PANEL_WIDTH = 620
         const val LETTERS = 410
+        const val MANY = 24
     }
 }
