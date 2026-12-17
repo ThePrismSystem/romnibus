@@ -213,6 +213,27 @@ class IdentifierTest {
     }
 
     @Test
+    fun aCdChdFallsBackToItsName() {
+        // A CD CHD's raw SHA-1 covers its frames with subcode, so only the name can find the game.
+        import(
+            """clrmamepro ( name "Sony - PlayStation" ) """ +
+                """game ( name "Game (USA)" rom ( name "Game (USA).bin" size 2352 crc 1234abcd sha1 ${"7b".repeat(
+                    20,
+                )} ) )""",
+        )
+        val chd =
+            HashedFile(
+                "Game (USA).chd",
+                Container.CHD,
+                listOf(EntryHash("Game (USA).chd", 2352, null, sha1 = "5a".repeat(20))),
+                null,
+            )
+        val id = identify("psx", chd)
+        assertEquals(MatchKind.NAME, id.kind)
+        assertEquals("Game (USA)", id.datGame)
+    }
+
+    @Test
     fun switchIsUnhashed() {
         val id = identify("switch", file("Some Game [0100ABCD12340000][v0].nsp"))
         assertEquals(MatchKind.UNHASHED, id.kind)

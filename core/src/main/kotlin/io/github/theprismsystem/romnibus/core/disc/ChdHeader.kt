@@ -5,8 +5,10 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /**
- * What a CHD's header says about the image inside. [rawSha1] is the SHA-1 of the uncompressed image, which is what a
- * DAT lists for a one-file disc; [sha1] also covers the metadata, and version 3 headers don't have it.
+ * What a CHD's header says about the image inside. [rawSha1] is the SHA-1 of the uncompressed data. For a DVD or
+ * hard disk image (chdman createdvd or createhd) that is the image file's own SHA-1, which a DAT lists. A CD image
+ * (createcd) stores 2448-byte frames, with subcode and padding, so its raw SHA-1 matches no Redump track. [sha1] also
+ * covers the metadata, and version 3 headers don't have it.
  */
 data class ChdHeader(
     val version: Int,

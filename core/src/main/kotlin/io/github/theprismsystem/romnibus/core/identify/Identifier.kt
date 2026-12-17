@@ -28,9 +28,9 @@ class Identifier(
     ): Identity {
         val set =
             arcade
-                ?.takeIf {
-                    platform.kind == PlatformKind.ARCADE
-                }?.match(file.entries, file.name.substringBeforeLast('.'))
+                // A CHD beside an arcade set is a disk image with no CRC32 to match the set's ROMs by.
+                ?.takeIf { platform.kind == PlatformKind.ARCADE && file.container != Container.CHD }
+                ?.match(file.entries, file.name.substringBeforeLast('.'))
         return when {
             platform.kind == PlatformKind.SWITCH -> Identity(MatchKind.UNHASHED)
             set != null -> Identity(MatchKind.ARCADE, datGame = set.set, arcade = set)
