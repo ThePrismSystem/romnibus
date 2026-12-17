@@ -20,7 +20,8 @@ import kotlin.test.assertTrue
 class DatStoreTest {
     private val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY, Properties(), RomnibusDatabase.Schema)
     private val clock = TestClock()
-    private val store = DatStore(openDatabase(driver), clock)
+    private val db = openDatabase(driver)
+    private val store = DatStore(db, clock, chunkGames = CHUNK)
 
     @After
     fun close() = driver.close()
@@ -30,9 +31,73 @@ class DatStoreTest {
     private fun importText(
         text: String,
         source: DatSource = DatSource.IMPORTED,
-    ) = store.import(text.byteInputStream(), source)
+    ) = store.importText(text, source)
 
-    private fun importSnes() = fixture("snes_small.dat").use { store.import(it, DatSource.DATA_PACK) }
+    private val snesBytes by lazy { fixture("snes_small.dat").use { it.readBytes() } }
+
+    private fun importSnes() = (store.importBytes(snesBytes, DatSource.DATA_PACK) as ImportResult.Imported).info
+
+    /** A DAT named [name] with [count] games, each holding one ROM whose CRC32 is its number plus [crcBase]. */
+    private fun generated(
+        count: Int,
+        version: String = "1",
+        name: String = "Big",
+        crcBase: Int = 0,
+    ): ByteArray =
+        (
+            """clrmamepro ( name "$name" version "$version" )""" +
+                (0 until count).joinToString("") {
+                    """ game ( name "Game $it" rom ( name "g$it.bin" size 16 crc ${"%08x".format(
+                        it + crcBase,
+                    )} ) )"""
+                }
+        ).toByteArray()
+
+    /** A stream of [bytes] that fails once [limit] bytes have been read, as a pulled card or a kill would. */
+    private fun failingAfter(
+        bytes: ByteArray,
+        limit: Int,
+    ): InputStream =
+        object : InputStream() {
+            var position = 0
+
+            override fun read(): Int {
+                if (position == limit) throw IOException("card removed")
+                return if (position < bytes.size) bytes[position++].toInt() and 0xff else -1
+            }
+        }
+
+    private fun offsetOfGame(
+        bytes: ByteArray,
+        index: Int,
+    ) = String(bytes).indexOf(""" game ( name "Game $index" """)
+
+    private fun gameCount(name: String) =
+        driver
+            .executeQuery(null, "SELECT count(*) FROM dat_game WHERE name = '$name'", { cursor ->
+                cursor.next()
+                app.cash.sqldelight.db.QueryResult
+                    .Value(cursor.getLong(0)!!)
+            }, 0)
+            .value
+
+    private fun longOf(sql: String) =
+        driver
+            .executeQuery(null, sql, { cursor ->
+                cursor.next()
+                app.cash.sqldelight.db.QueryResult
+                    .Value(cursor.getLong(0)!!)
+            }, 0)
+            .value
+
+    private fun rowCount(table: String) =
+        driver
+            .executeQuery(null, "SELECT count(*) FROM $table", { cursor ->
+                cursor.next()
+                app.cash.sqldelight.db.QueryResult
+                    .Value(cursor.getLong(0)!!)
+            }, 0)
+            .value
 
     private fun clrMamePro(
         version: String,
@@ -43,7 +108,7 @@ class DatStoreTest {
     @Test
     fun importStoresGamesAndRoms() {
         val info = importSnes()
-        assertEquals(DatInfo(SNES, "2026.11.14", DatSource.DATA_PACK, clock.millis(), 13), info)
+        assertEquals(DatInfo(SNES, "2026.11.14", DatSource.DATA_PACK, clock.millis(), 13, sha256Of(snesBytes)), info)
         assertEquals(listOf(info), store.dats())
     }
 
@@ -102,7 +167,8 @@ class DatStoreTest {
         importText(clrMamePro("1", "Old Game" to "00000001"))
         clock.advance(java.time.Duration.ofDays(1))
         val info = importText(clrMamePro("2", "New Game" to "00000002"))
-        assertEquals(listOf(DatInfo("Test", "2", DatSource.IMPORTED, clock.millis(), 1)), store.dats())
+        assertEquals(listOf(info), store.dats())
+        assertEquals("2", info.version)
         assertEquals(info, store.dats().single())
         assertTrue(store.findRoms(RomQuery(crc32 = "00000001", size = 16)).isEmpty())
         assertEquals("New Game", store.findRoms(RomQuery(crc32 = "00000002", size = 16)).single().gameName)
@@ -121,10 +187,87 @@ class DatStoreTest {
                     return many[position++].toInt()
                 }
             }
-        assertFailsWith<IOException> { store.import(failing, DatSource.IMPORTED) }
+        assertFailsWith<IOException> { store.import(failing, DatSource.IMPORTED, sha256Of(many)) }
         assertEquals("1", store.dats().single().version)
         assertEquals("Old Game", store.findRoms(RomQuery(crc32 = "00000001", size = 16)).single().gameName)
         assertTrue(store.findRoms(RomQuery(crc32 = "00000064", size = 16)).isEmpty())
+    }
+
+    @Test
+    fun aKilledImportResumesWhereItStopped() {
+        val bytes = generated(1_200)
+        val sha256 = sha256Of(bytes)
+        assertFailsWith<IOException> {
+            store.import(
+                failingAfter(bytes, offsetOfGame(bytes, 700)),
+                DatSource.IMPORTED,
+                sha256,
+            )
+        }
+        assertNull(store.active("Big"))
+        val firstGame = longOf("SELECT id FROM dat_game WHERE name = 'Game 0'")
+        val result = store.import(bytes.inputStream(), DatSource.IMPORTED, sha256)
+        assertEquals(1_200, (result as ImportResult.Imported).info.games)
+        // The committed chunk was kept, not written again.
+        assertEquals(firstGame, longOf("SELECT id FROM dat_game WHERE name = 'Game 0'"))
+        assertEquals(1L, gameCount("Game 0"))
+        assertEquals(1L, gameCount("Game 499"))
+        assertEquals(1L, gameCount("Game 1199"))
+        assertEquals(1_200L, rowCount("dat_game"))
+    }
+
+    @Test
+    fun lookupsSeeThePreviousVersionUntilTheSwap() {
+        importText(clrMamePro("1", "Old Game" to "0000000a"))
+        val second = generated(CHUNK * 2, version = "2", name = "Test", crcBase = 0x1000)
+        val failing = failingAfter(second, offsetOfGame(second, CHUNK + 10))
+        assertFailsWith<IOException> { store.import(failing, DatSource.IMPORTED, sha256Of(second)) }
+        assertEquals("Old Game", store.findRoms(RomQuery(crc32 = "0000000a", size = 16)).single().gameName)
+        assertTrue(store.findRoms(RomQuery(crc32 = "00001000", size = 16)).isEmpty())
+        assertEquals(listOf("1"), store.dats().map { it.version })
+    }
+
+    @Test
+    fun aDataPackDatNeverReplacesAnImportedOne() {
+        importText(clrMamePro("official", "Official Game" to "00000001"))
+        val pack = clrMamePro("pack", "Pack Game" to "00000002").toByteArray()
+        assertEquals(ImportResult.KeptImported("Test"), store.importBytes(pack, DatSource.DATA_PACK))
+        assertEquals(DatSource.IMPORTED, store.active("Test")?.source)
+        assertEquals("official", store.active("Test")?.version)
+        assertEquals(1L, rowCount("dat"))
+    }
+
+    @Test
+    fun anImportedDatReplacesADataPackOne() {
+        importText(clrMamePro("pack", "Pack Game" to "00000002"), DatSource.DATA_PACK)
+        importText(clrMamePro("official", "Official Game" to "00000001"))
+        assertEquals(DatSource.IMPORTED, store.active("Test")?.source)
+        assertTrue(store.findRoms(RomQuery(crc32 = "00000002", size = 16)).isEmpty())
+    }
+
+    @Test
+    fun aNameOverrideReplacesTheHeaderName() {
+        val xml = """<?xml version="1.0"?><mame><game name="m"><rom name="a" size="1" crc="00000001"/></game></mame>"""
+        store.importText(xml, DatSource.DATA_PACK, name = "MAME 2003-Plus")
+        assertEquals("m", store.gameByName("MAME 2003-Plus", "m")?.name)
+    }
+
+    @Test
+    fun aReplacedDatLeavesNoRows() {
+        importText(clrMamePro("1", "Old Game" to "00000001", "Older Game" to "00000003"))
+        importText(clrMamePro("2", "New Game" to "00000002"))
+        assertEquals(1L, rowCount("dat"))
+        assertEquals(1L, rowCount("dat_game"))
+        assertEquals(1L, rowCount("dat_rom"))
+    }
+
+    @Test
+    fun theSameBytesTwiceKeepOneDat() {
+        val text = clrMamePro("1", "Game" to "00000001")
+        importText(text)
+        importText(text)
+        assertEquals(1, store.dats().size)
+        assertEquals(1L, rowCount("dat_game"))
     }
 
     @Test
@@ -171,6 +314,8 @@ class DatStoreTest {
     }
 
     private companion object {
+        const val CHUNK = 500
+
         const val SNES = "Nintendo - Super Nintendo Entertainment System"
         const val SHA1 = "0123456789abcdef0123456789abcdef01234567"
     }

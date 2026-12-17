@@ -8,5 +8,5 @@ fun openDatabase(driver: SqlDriver): RomnibusDatabase =
         driver,
         jobAdapter = Job.Adapter(stateAdapter = EnumColumnAdapter()),
         stepAdapter = Step.Adapter(stateAdapter = EnumColumnAdapter()),
-        datAdapter = Dat.Adapter(sourceAdapter = EnumColumnAdapter()),
+        datAdapter = Dat.Adapter(sourceAdapter = EnumColumnAdapter(), stateAdapter = EnumColumnAdapter()),
     )

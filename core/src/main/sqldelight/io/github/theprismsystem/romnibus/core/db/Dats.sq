@@ -1,15 +1,23 @@
 import io.github.theprismsystem.romnibus.core.dat.DatSource;
+import io.github.theprismsystem.romnibus.core.dat.DatState;
 import kotlin.Boolean;
 
--- One row per DAT, by its header name; importing a DAT of the same name replaces it. Deletes go
--- children first (roms, games, dat), so nothing relies on foreign key cascades.
+-- One row per DAT version. An import writes a STAGING row in chunks, counting the games it has
+-- committed in games_done so a killed import can pick up there, then swaps it in as the one ACTIVE
+-- DAT of its name and marks the old one RETIRED. Lookups read only ACTIVE rows. Deletes go children
+-- first (roms, games, dat), so nothing relies on foreign key cascades.
 CREATE TABLE dat (
   id INTEGER NOT NULL PRIMARY KEY,
-  name TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
   version TEXT,
   source TEXT AS DatSource NOT NULL,
-  imported_at INTEGER NOT NULL
+  imported_at INTEGER NOT NULL,
+  state TEXT AS DatState NOT NULL,
+  sha256 TEXT NOT NULL,
+  games_done INTEGER NOT NULL DEFAULT 0
 );
+
+CREATE UNIQUE INDEX dat_active_name ON dat(name) WHERE state = 'ACTIVE';
 
 CREATE TABLE dat_game (
   id INTEGER NOT NULL PRIMARY KEY,
@@ -51,7 +59,42 @@ CREATE INDEX dat_rom_by_game ON dat_rom(game_id);
 
 
 insertDat:
-INSERT INTO dat(name, version, source, imported_at) VALUES (?, ?, ?, ?);
+INSERT INTO dat(name, version, source, imported_at, state, sha256) VALUES (?, ?, ?, ?, 'STAGING', ?);
+
+stagingDat:
+SELECT id, games_done FROM dat WHERE state = 'STAGING' AND name = ? AND source = ? AND sha256 = ?;
+
+-- An earlier import of other bytes under this name and source, abandoned: its rows go with the sweep.
+retireOtherStaging:
+UPDATE dat SET state = 'RETIRED' WHERE state = 'STAGING' AND name = ? AND source = ? AND id != ?;
+
+setGamesDone:
+UPDATE dat SET games_done = ? WHERE id = ?;
+
+activeDat:
+SELECT dat.name, dat.version, dat.source, dat.imported_at,
+  (SELECT count(*) FROM dat_game WHERE dat_game.dat_id = dat.id) AS games, dat.sha256
+FROM dat WHERE name = ? AND state = 'ACTIVE';
+
+retireActive:
+UPDATE dat SET state = 'RETIRED' WHERE name = ? AND state = 'ACTIVE';
+
+activate:
+UPDATE dat SET state = 'ACTIVE' WHERE id = ?;
+
+retiredDat:
+SELECT id FROM dat WHERE state = 'RETIRED' ORDER BY id LIMIT 1;
+
+deleteRomBatch:
+DELETE FROM dat_rom WHERE id IN (
+  SELECT dat_rom.id FROM dat_rom JOIN dat_game ON dat_game.id = dat_rom.game_id WHERE dat_game.dat_id = ? LIMIT ?
+);
+
+deleteGameBatch:
+DELETE FROM dat_game WHERE id IN (SELECT id FROM dat_game WHERE dat_id = ? LIMIT ?);
+
+changes:
+SELECT changes();
 
 insertGame:
 INSERT INTO dat_game(dat_id, name, title_key, description, cloneof, romof, is_bios, is_device, year, manufacturer, region)
@@ -63,51 +106,42 @@ INSERT INTO dat_rom(game_id, name, size, crc32, md5, sha1, merge) VALUES (?, ?, 
 lastInsertRowId:
 SELECT last_insert_rowid();
 
-datId:
-SELECT id FROM dat WHERE name = ?;
-
-deleteRomsOf:
-DELETE FROM dat_rom WHERE game_id IN (SELECT id FROM dat_game WHERE dat_id = ?);
-
-deleteGamesOf:
-DELETE FROM dat_game WHERE dat_id = ?;
-
 deleteDat:
 DELETE FROM dat WHERE id = ?;
 
 dats:
 SELECT dat.name, dat.version, dat.source, dat.imported_at,
-  (SELECT count(*) FROM dat_game WHERE dat_game.dat_id = dat.id) AS games
-FROM dat ORDER BY dat.id;
+  (SELECT count(*) FROM dat_game WHERE dat_game.dat_id = dat.id) AS games, dat.sha256
+FROM dat WHERE state = 'ACTIVE' ORDER BY dat.id;
 
 romsBySha1:
 SELECT dat.id AS dat_id, dat.name AS dat_name, dat_game.id AS game_id, dat_game.name AS game_name,
   dat_rom.name AS rom_name
 FROM dat_rom JOIN dat_game ON dat_game.id = dat_rom.game_id JOIN dat ON dat.id = dat_game.dat_id
-WHERE dat_rom.sha1 = ? ORDER BY dat.id, dat_game.id, dat_rom.id;
+WHERE dat.state = 'ACTIVE' AND dat_rom.sha1 = ? ORDER BY dat.id, dat_game.id, dat_rom.id;
 
 romsByMd5:
 SELECT dat.id AS dat_id, dat.name AS dat_name, dat_game.id AS game_id, dat_game.name AS game_name,
   dat_rom.name AS rom_name
 FROM dat_rom JOIN dat_game ON dat_game.id = dat_rom.game_id JOIN dat ON dat.id = dat_game.dat_id
-WHERE dat_rom.md5 = ? ORDER BY dat.id, dat_game.id, dat_rom.id;
+WHERE dat.state = 'ACTIVE' AND dat_rom.md5 = ? ORDER BY dat.id, dat_game.id, dat_rom.id;
 
 romsByCrc:
 SELECT dat.id AS dat_id, dat.name AS dat_name, dat_game.id AS game_id, dat_game.name AS game_name,
   dat_rom.name AS rom_name
 FROM dat_rom JOIN dat_game ON dat_game.id = dat_rom.game_id JOIN dat ON dat.id = dat_game.dat_id
-WHERE dat_rom.crc32 = ? AND dat_rom.size = ? ORDER BY dat.id, dat_game.id, dat_rom.id;
+WHERE dat.state = 'ACTIVE' AND dat_rom.crc32 = ? AND dat_rom.size = ? ORDER BY dat.id, dat_game.id, dat_rom.id;
 
 gameByTitle:
 SELECT dat_game.name FROM dat_game JOIN dat ON dat.id = dat_game.dat_id
-WHERE dat.name = ? AND dat_game.title_key = ? ORDER BY dat_game.id LIMIT 1;
+WHERE dat.name = ? AND dat.state = 'ACTIVE' AND dat_game.title_key = ? ORDER BY dat_game.id LIMIT 1;
 
 -- COLLATE NOCASE on the comparison, so dat_game_by_name serves it.
 gameByName:
 SELECT dat_game.id, dat_game.name, dat_game.description, dat_game.cloneof, dat_game.romof, dat_game.is_bios,
   dat_game.year, dat_game.manufacturer
 FROM dat_game
-WHERE dat_game.dat_id = (SELECT id FROM dat WHERE dat.name = :datName) AND dat_game.name = :name COLLATE NOCASE
+WHERE dat_game.dat_id = (SELECT id FROM dat WHERE dat.name = :datName AND dat.state = 'ACTIVE') AND dat_game.name = :name COLLATE NOCASE
 ORDER BY dat_game.id LIMIT 1;
 
 gameById:
@@ -116,7 +150,7 @@ SELECT id, name, description, cloneof, romof, is_bios, year, manufacturer FROM d
 -- Only ROMs a game lists as its own: a merged ROM comes from a parent or BIOS.
 gamesWithRom:
 SELECT DISTINCT dat_rom.game_id FROM dat_rom JOIN dat_game ON dat_game.id = dat_rom.game_id
-WHERE dat_game.dat_id = (SELECT id FROM dat WHERE dat.name = :datName) AND dat_rom.crc32 = :crc32 AND dat_rom.size = :size
+WHERE dat_game.dat_id = (SELECT id FROM dat WHERE dat.name = :datName AND dat.state = 'ACTIVE') AND dat_rom.crc32 = :crc32 AND dat_rom.size = :size
   AND dat_rom.merge IS NULL
 ORDER BY dat_rom.game_id;
 
