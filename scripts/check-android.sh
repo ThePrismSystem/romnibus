@@ -11,7 +11,8 @@ usage() {
 Usage: $0 <step>
 
 Steps:
-  lint          ktlint, detekt and Android Lint, failing on any warning
+  lint          ktlint, detekt, core's Java API use against minSdk, and Android Lint,
+                failing on any warning
   test          Saved database schemas, unit tests for core and app, then Kover failing
                 under 80% of lines
   instrumented  Instrumented tests on the attached device or emulator
@@ -32,7 +33,7 @@ require_device() {
 }
 
 step_lint() {
-  gradle ktlintCheck detekt :app:lintDebug
+  gradle ktlintCheck detekt :core:animalsnifferMain :app:lintDebug
 }
 
 step_test() {
