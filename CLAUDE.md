@@ -16,14 +16,29 @@ behind it is in `docs/research/2026-12-16-feature-research.md`.
 Scaffolded from `new-repo-templating`'s base. The parts land plan by plan; the plans are
 in `docs/superpowers/plans/`. Update this file whenever the layout or a check changes.
 
-| Path       | What                                         | Stack        |
-| ---------- | -------------------------------------------- | ------------ |
-| `docs/`    | Design, research and implementation plans    | Markdown     |
-| `.beans/`  | Work tracking: milestones, epics, features   | beans        |
-| `scripts/` | Check scripts, one step per CI job           | Bash         |
+| Path       | What                                                        | Stack                   |
+| ---------- | ----------------------------------------------------------- | ----------------------- |
+| `core/`    | Domain logic with no Android dependency, for both apps      | Kotlin/JVM              |
+| `app/`     | The Android app                                             | Kotlin, Jetpack Compose |
+| `docs/`    | Design, research and implementation plans                   | Markdown                |
+| `.beans/`  | Work tracking: milestones, epics, features and tasks        | beans                   |
+| `scripts/` | Check scripts, one step per CI job; `tests/` holds their bats tests | Bash            |
 
-`scripts/check-base.sh <step>` runs the checks every repository from the template shares
-(`gitleaks`, `zizmor`, `actionlint`, `typos`, `markdownlint`, `commits`); `all` runs each.
+The Gradle build lives at the repository root, so `core` and `app` (and later `desktop`) are
+sibling modules. `core` applies only the Kotlin JVM plugin and must never see the Android SDK.
+
+Each check script has one step per CI job, and `all` runs every step:
+
+| Script                     | Steps (CI job is `<part>-<step>`)                                          |
+| -------------------------- | -------------------------------------------------------------------------- |
+| `scripts/check-base.sh`    | `gitleaks`, `zizmor`, `actionlint`, `typos`, `markdownlint`, `commits`     |
+| `scripts/check-shell.sh`   | `lint` (shellcheck, shfmt), `test` (bats)                                  |
+| `scripts/check-android.sh` | `lint`, `test`, `instrumented`, `build`                                    |
+
+The Android steps need JDK 17 and `ANDROID_HOME`; Gradle comes from the wrapper. `all` in
+`check-android.sh` leaves out `instrumented`, which needs a device or emulator attached.
+A new required check goes in `.github/repo-standards.json`, then `apply-settings.sh` from
+new-repo-templating applies it.
 
 ## Work tracking
 
