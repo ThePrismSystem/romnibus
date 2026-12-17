@@ -277,6 +277,24 @@ class LibraryViewTest {
             assertEquals(2, source.rowCalls["snes"])
         }
 
+    @Test
+    fun anEmptyLibraryOpensWithNothingToShow() =
+        runTest {
+            source.tabs.clear()
+            val view = view()
+            view.sendAll(
+                *press(PadButton.R1, PadButton.DOWN, PadButton.A, PadButton.Y),
+                ViewInput.ChoosePlatform("snes"),
+            )
+            runCurrent()
+            val screen = view.screen.value
+            assertNull(screen.tab)
+            assertEquals(emptyList(), screen.rows)
+            assertNull(screen.focus)
+            assertNull(screen.state.platform)
+            assertEquals(emptyMap(), source.rowCalls)
+        }
+
     private class FakeSource : RowSource {
         val tabs = mutableListOf(tab("snes"), tab("gba"), tab("psx"))
         val rows =
