@@ -41,7 +41,10 @@ data class MoveStep(
     val toDir: Ref,
 ) : StepSpec
 
-/** Deletes a file, but only while it still has the size and SHA-1 it had when planned. */
+/**
+ * Deletes a file, but only while it still has the size and SHA-1 it had when planned, and, when
+ * the delete ends a move or a conversion, only while [copy] is still in place and matches.
+ */
 @Serializable
 @SerialName("delete")
 data class DeleteStep(
@@ -49,7 +52,17 @@ data class DeleteStep(
     val name: String,
     val size: Long,
     val sha1: String,
+    val copy: FileCheck? = null,
 ) : StepSpec
+
+/** A file that must exist with this size and SHA-1. */
+@Serializable
+data class FileCheck(
+    val dir: Ref,
+    val name: String,
+    val size: Long,
+    val sha1: String,
+)
 
 object StepSpecs {
     private val json = Json { classDiscriminator = "op" }

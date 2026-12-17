@@ -13,6 +13,7 @@ class StepSpecTest {
                 RenameStep(Ref("/r"), "a", "b"),
                 MoveStep(Ref("/f"), "a.bin", Ref("/t")),
                 DeleteStep(Ref("/d"), "a.bin", 3, "abc"),
+                DeleteStep(Ref("/d"), "a.bin", 3, "abc", FileCheck(Ref("/t"), "a.bin", 3, "abc")),
             )
 
         specs.forEach { assertEquals(it, StepSpecs.decode(StepSpecs.encode(it))) }
