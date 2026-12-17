@@ -12,11 +12,13 @@ import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.NoSuchFileException
 import java.nio.file.Path
+import java.nio.file.Paths
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardOpenOption.READ
 import java.nio.file.StandardOpenOption.TRUNCATE_EXISTING
 import java.nio.file.StandardOpenOption.WRITE
 import java.nio.file.attribute.BasicFileAttributes
+import java.util.stream.Collectors
 
 /**
  * Storage on raw file system paths, used when Romnibus has all-files access and on desktop.
@@ -26,7 +28,8 @@ import java.nio.file.attribute.BasicFileAttributes
 class PathStorage(
     private val volumeOf: (Path) -> String = ::deviceOf,
 ) : Storage {
-    override fun list(dir: Ref): List<Entry> = Files.list(dir.path()).use { paths -> paths.map { it.entry() }.toList() }
+    override fun list(dir: Ref): List<Entry> =
+        Files.list(dir.path()).use { paths -> paths.map { it.entry() }.collect(Collectors.toList()) }
 
     override fun stat(ref: Ref): Entry? =
         try {
@@ -116,7 +119,7 @@ class PathStorage(
         return moved.ref()
     }
 
-    private fun Ref.path(): Path = Path.of(id)
+    private fun Ref.path(): Path = Paths.get(id)
 
     private fun Ref.resolve(name: String): Path = path().resolve(checkName(name))
 

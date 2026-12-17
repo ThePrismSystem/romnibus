@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.res.stringResource
+import io.github.theprismsystem.romnibus.jobs.JobService
 
 // A stand-in until the Library milestone builds the app shell from DESIGN.md.
 @DeviceOnly
@@ -17,5 +18,11 @@ class MainActivity : ComponentActivity() {
                 Text(stringResource(R.string.app_name))
             }
         }
+    }
+
+    // Picks up work a kill or an earlier session left in the queue.
+    override fun onStart() {
+        super.onStart()
+        JobService.startIfWork(this)
     }
 }
