@@ -81,6 +81,11 @@ class RomHasherTest {
         val e = hash(rom, HashRules(n64 = true), TrickleStream(ByteArrayInputStream(rom)))
         assertEquals(AltHashes(AltKind.N64Normalized, 1025, hashesOf(z64)), e.alt)
         assertEquals(hashesOf(rom).sha1, e.sha1)
+        val v64 = bytes(0x37, 0x80, 0x40, 0x12) + generated(1021)
+        val swapped = v64.copyOf()
+        for (pair in 0 until swapped.size / 2) swapped.reverse(pair * 2, pair * 2 + 2)
+        val v = hash(v64, HashRules(n64 = true), TrickleStream(ByteArrayInputStream(v64)))
+        assertEquals(AltHashes(AltKind.N64Normalized, 1025, hashesOf(swapped)), v.alt)
     }
 
     @Test
@@ -113,5 +118,41 @@ class RomHasherTest {
                 }
             }
         assertEquals(length, RomHasher.hash("big", zeros, length, HashRules()).size)
+    }
+
+    @Test
+    fun aStreamShorterThanItsDeclaredSizeHasNoCgbFlag() {
+        val rom = ByteArray(0x100)
+        val e = RomHasher.hash("cut", ByteArrayInputStream(rom), 0x8000, HashRules(gb = true))
+        assertNull(e.cgbFlag)
+        assertEquals(0x100, e.size)
+    }
+
+    @Test
+    fun aHeaderNeedsTheBytesToBeThere() {
+        val ines = "NES\u001a".toByteArray(Charsets.ISO_8859_1) + ByteArray(6)
+        assertNull(RomHasher.hash("cut", ByteArrayInputStream(ines), 8208, HashRules(header = HeaderRule.INES)).alt)
+        val copier = generated(1000)
+        assertNull(
+            RomHasher.hash("cut", ByteArrayInputStream(copier), 1536, HashRules(header = HeaderRule.COPIER_512)).alt,
+        )
+    }
+
+    @Test
+    fun aReadOfNoBytesDoesNotEndTheHash() {
+        val rom = generated(200_000)
+        val stuttering =
+            object : FilterInputStream(ByteArrayInputStream(rom)) {
+                var turn = 0
+
+                override fun read(
+                    b: ByteArray,
+                    off: Int,
+                    len: Int,
+                ) = if (turn++ % 2 == 1) 0 else super.read(b, off, len)
+            }
+        val e = RomHasher.hash("rom", stuttering, rom.size.toLong(), HashRules())
+        assertEquals(hashesOf(rom).sha1, e.sha1)
+        assertEquals(200_000, e.size)
     }
 }

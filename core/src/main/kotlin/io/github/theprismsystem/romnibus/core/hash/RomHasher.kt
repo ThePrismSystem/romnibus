@@ -43,12 +43,14 @@ object RomHasher {
         val main = MultiHasher()
         var total = 0L
         var read = prefix.size
-        while (read > 0) {
+        while (read >= 0) {
             main.update(buffer, 0, read)
             alt?.update(buffer, read)
             total += read
-            read = input.read(buffer).coerceAtLeast(0)
+            read = input.read(buffer)
         }
+        // The header was decided on the size the caller expected; a file cut short may no longer have one.
+        val headerHolds = headerLength == null || rules.header.headerLength(prefix, total) == headerLength
         val hashes = main.finish()
         return EntryHash(
             name = name,
@@ -56,9 +58,9 @@ object RomHasher {
             crc32 = hashes.crc32,
             md5 = hashes.md5,
             sha1 = hashes.sha1,
-            alt = alt?.finish(),
+            alt = alt?.takeIf { headerHolds }?.finish(),
             cgbFlag =
-                prefix.takeIf { rules.gb && size > GB_HEADER_END }?.let {
+                prefix.takeIf { rules.gb && it.size > GB_HEADER_END }?.let {
                     it[CGB_FLAG_OFFSET].toInt() and
                         BYTE_MASK
                 },
