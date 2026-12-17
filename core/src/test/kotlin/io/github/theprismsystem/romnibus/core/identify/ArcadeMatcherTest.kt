@@ -8,6 +8,8 @@ import io.github.theprismsystem.romnibus.core.dat.DatParser
 import io.github.theprismsystem.romnibus.core.dat.DatSink
 import io.github.theprismsystem.romnibus.core.dat.DatSource
 import io.github.theprismsystem.romnibus.core.dat.DatStore
+import io.github.theprismsystem.romnibus.core.dat.importBytes
+import io.github.theprismsystem.romnibus.core.dat.importText
 import io.github.theprismsystem.romnibus.core.db.RomnibusDatabase
 import io.github.theprismsystem.romnibus.core.db.openDatabase
 import io.github.theprismsystem.romnibus.core.hash.Container
@@ -45,7 +47,7 @@ class ArcadeMatcherTest {
         }
 
     init {
-        fixture().use { dats.import(it, DatSource.IMPORTED) }
+        fixture().use { dats.importBytes(it.readBytes(), DatSource.IMPORTED) }
     }
 
     private val fbneo = ArcadeMatcher(dats, FBNEO)
@@ -71,7 +73,7 @@ class ArcadeMatcherTest {
         entries: List<EntryHash>,
     ) = HashedFile("$stem.zip", Container.ZIP, entries, null)
 
-    private fun importXml(xml: String) = dats.import(xml.byteInputStream(), DatSource.IMPORTED)
+    private fun importXml(xml: String) = dats.importText(xml, DatSource.IMPORTED)
 
     @Test
     fun exactNameCompleteSet() {

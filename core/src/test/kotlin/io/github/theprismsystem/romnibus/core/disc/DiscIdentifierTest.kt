@@ -4,6 +4,7 @@ import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import io.github.theprismsystem.romnibus.core.TestClock
 import io.github.theprismsystem.romnibus.core.dat.DatSource
 import io.github.theprismsystem.romnibus.core.dat.DatStore
+import io.github.theprismsystem.romnibus.core.dat.importText
 import io.github.theprismsystem.romnibus.core.db.RomnibusDatabase
 import io.github.theprismsystem.romnibus.core.db.openDatabase
 import io.github.theprismsystem.romnibus.core.hash.EntryHash
@@ -45,7 +46,7 @@ class DiscIdentifierTest {
     }
 
     private fun importRedump(vararg games: String) =
-        dats.import("""clrmamepro ( name "$PSX" ) ${games.joinToString(" ")}""".byteInputStream(), DatSource.IMPORTED)
+        dats.importText("""clrmamepro ( name "$PSX" ) ${games.joinToString(" ")}""", DatSource.IMPORTED)
 
     private fun game(
         name: String,

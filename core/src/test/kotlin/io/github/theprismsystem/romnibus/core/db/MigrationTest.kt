@@ -4,6 +4,8 @@ import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import io.github.theprismsystem.romnibus.core.TestClock
 import io.github.theprismsystem.romnibus.core.dat.DatSource
 import io.github.theprismsystem.romnibus.core.dat.DatStore
+import io.github.theprismsystem.romnibus.core.dat.ImportResult
+import io.github.theprismsystem.romnibus.core.dat.importBytes
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
 import java.io.File
@@ -23,9 +25,9 @@ class MigrationTest {
             val store = DatStore(openDatabase(driver), TestClock())
             val info =
                 checkNotNull(javaClass.getResourceAsStream("/dat/snes_small.dat")).use {
-                    store.import(it, DatSource.DATA_PACK)
+                    store.importBytes(it.readBytes(), DatSource.DATA_PACK)
                 }
-            assertEquals(13, info.games)
+            assertEquals(13, (info as ImportResult.Imported).info.games)
         }
     }
 }

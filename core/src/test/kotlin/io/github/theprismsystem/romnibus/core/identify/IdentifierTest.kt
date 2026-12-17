@@ -4,6 +4,7 @@ import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import io.github.theprismsystem.romnibus.core.TestClock
 import io.github.theprismsystem.romnibus.core.dat.DatSource
 import io.github.theprismsystem.romnibus.core.dat.DatStore
+import io.github.theprismsystem.romnibus.core.dat.importText
 import io.github.theprismsystem.romnibus.core.db.RomnibusDatabase
 import io.github.theprismsystem.romnibus.core.db.openDatabase
 import io.github.theprismsystem.romnibus.core.hash.AltHashes
@@ -31,7 +32,7 @@ class IdentifierTest {
     @After
     fun close() = driver.close()
 
-    private fun import(vararg texts: String) = texts.forEach { dats.import(it.byteInputStream(), DatSource.IMPORTED) }
+    private fun import(vararg texts: String) = texts.forEach { dats.importText(it, DatSource.IMPORTED) }
 
     private fun identify(
         folder: String,
