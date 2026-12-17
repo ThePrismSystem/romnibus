@@ -37,6 +37,11 @@ Each check script has one step per CI job, and `all` runs every step:
 | `scripts/check-shell.sh`   | `lint` (shellcheck, shfmt), `test` (bats)                                  |
 | `scripts/check-android.sh` | `lint`, `test`, `instrumented`, `build`                                    |
 
+`scripts/data-pack.sh` isn't a check: `.github/workflows/data-pack.yml` runs its `fetch`,
+`changed` and `release` steps every Monday to publish a data pack, a `data-YYYY.MM.DD` release
+built by `:tools:run` from libretro-database. A manual run of the workflow only builds the pack
+unless `publish` is set.
+
 The Android steps need JDK 17 and `ANDROID_HOME`; Gradle comes from the wrapper. `all` in
 `check-android.sh` leaves out `instrumented`, which needs a device or emulator attached.
 A new required check goes in `.github/repo-standards.json`, then `apply-settings.sh` from
