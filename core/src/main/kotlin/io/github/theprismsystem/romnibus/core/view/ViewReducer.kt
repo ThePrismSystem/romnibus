@@ -77,7 +77,7 @@ internal class ViewReducer(
     ): Pair<LibraryModel, ViewCommand?> {
         val result =
             if (model.area == InputArea.TABLE || button in EVERYWHERE) {
-                PadInput.press(model.cursor, button, model.shown)
+                PadInput.press(model.cursor, button, model.shown, model.letters)
             } else {
                 PadResult(model.cursor, null)
             }
