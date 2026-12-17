@@ -8,6 +8,8 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.io.OutputStream
+import java.nio.ByteBuffer
+import java.nio.channels.SeekableByteChannel
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -35,6 +37,8 @@ class RoutingStorageTest {
         ): Ref? = record("child", null)
 
         override fun openRead(ref: Ref): InputStream = record("openRead", ByteArrayInputStream(ByteArray(0)))
+
+        override fun openChannel(ref: Ref): SeekableByteChannel = record("openChannel", EmptyChannel)
 
         override fun openWrite(ref: Ref): OutputStream = record("openWrite", ByteArrayOutputStream())
 
@@ -70,6 +74,24 @@ class RoutingStorageTest {
         override fun freeBytes(dir: Ref): Long? = record("freeBytes", null)
     }
 
+    private object EmptyChannel : SeekableByteChannel {
+        override fun read(dst: ByteBuffer) = -1
+
+        override fun write(src: ByteBuffer) = 0
+
+        override fun position() = 0L
+
+        override fun position(newPosition: Long) = this
+
+        override fun size() = 0L
+
+        override fun truncate(size: Long) = this
+
+        override fun isOpen() = true
+
+        override fun close() = Unit
+    }
+
     private val paths = Recording()
     private val documents = Recording()
     private val routing = RoutingStorage(paths, documents)
@@ -79,6 +101,7 @@ class RoutingStorageTest {
         stat(ref)
         child(ref, "a.bin")
         openRead(ref)
+        openChannel(ref)
         openWrite(ref)
         create(ref, "a.bin")
         createDirectory(ref, "disc")
@@ -95,6 +118,7 @@ class RoutingStorageTest {
             "stat",
             "child",
             "openRead",
+            "openChannel",
             "openWrite",
             "create",
             "createDirectory",
