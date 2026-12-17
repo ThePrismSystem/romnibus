@@ -26,3 +26,12 @@ setup() {
   [ "$status" -eq 1 ]
   [[ "$output" == *"No device or emulator attached"* ]]
 }
+
+@test "test also checks the saved database schemas" {
+  # shellcheck source=scripts/check-android.sh
+  source "$SCRIPT"
+  gradle() { echo "$*"; }
+  run step_test
+  [ "$status" -eq 0 ]
+  [[ "$output" == *":core:verifySqlDelightMigration"* ]]
+}

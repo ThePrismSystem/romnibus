@@ -10,6 +10,7 @@ import java.time.Duration
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -49,7 +50,7 @@ class JournalTest {
     fun startStepCountsAttemptsAndClearsTheError() {
         val id = journal.plan("copy", BatchId.random(), listOf("a"))
         journal.startStep(id, 0)
-        journal.failStep(id, 0, "no space left")
+        journal.failJob(id, 0, "no space left")
 
         journal.startStep(id, 0)
 
@@ -57,18 +58,6 @@ class JournalTest {
         assertEquals(StepState.RUNNING, step.state)
         assertEquals(2, step.attempts)
         assertNull(step.error)
-    }
-
-    @Test
-    fun failStepKeepsTheErrorUntilTheNextStart() {
-        val id = journal.plan("copy", BatchId.random(), listOf("a"))
-        journal.startStep(id, 0)
-
-        journal.failStep(id, 0, "a.bin changed since it was planned")
-
-        val step = journal.steps(id).single()
-        assertEquals(StepState.FAILED, step.state)
-        assertEquals("a.bin changed since it was planned", step.error)
     }
 
     @Test
@@ -90,22 +79,61 @@ class JournalTest {
         val second = journal.plan("copy", BatchId.random(), listOf("a"))
         clock.advance(Duration.ofSeconds(1))
         val third = journal.plan("copy", BatchId.random(), listOf("a"))
-        journal.setJobState(second, JobState.PAUSED)
-        journal.setJobState(third, JobState.DONE)
+        journal.moveJob(second, setOf(JobState.QUEUED), JobState.PAUSED)
+        journal.moveJob(third, setOf(JobState.QUEUED), JobState.DONE)
 
         assertEquals(listOf(first, second), journal.jobs(JobState.QUEUED, JobState.PAUSED).map { it.id })
         assertEquals(listOf(third), journal.jobs(JobState.DONE).map { it.id })
     }
 
     @Test
-    fun setJobStateUpdatesTheTime() {
+    fun moveJobUpdatesTheStateAndTheTime() {
         val id = journal.plan("copy", BatchId.random(), listOf("a"))
         clock.advance(Duration.ofMinutes(5))
 
-        journal.setJobState(id, JobState.RUNNING)
+        assertTrue(journal.moveJob(id, setOf(JobState.QUEUED), JobState.RUNNING))
 
         assertEquals(JobState.RUNNING, journal.job(id)?.state)
         assertEquals(clock.now, journal.job(id)?.updatedAt)
+    }
+
+    @Test
+    fun moveJobLeavesAJobInAnotherStateAlone() {
+        val id = journal.plan("copy", BatchId.random(), listOf("a"))
+        journal.moveJob(id, setOf(JobState.QUEUED), JobState.PAUSED)
+        val before = journal.job(id)
+        clock.advance(Duration.ofMinutes(5))
+
+        assertFalse(journal.moveJob(id, setOf(JobState.QUEUED), JobState.RUNNING))
+
+        assertEquals(before, journal.job(id))
+    }
+
+    @Test
+    fun failJobRecordsTheStepAndTheJobTogether() {
+        val id = journal.plan("copy", BatchId.random(), listOf("a"))
+        journal.moveJob(id, setOf(JobState.QUEUED), JobState.RUNNING)
+        journal.startStep(id, 0)
+
+        journal.failJob(id, 0, "no space left")
+
+        assertEquals(JobState.FAILED, journal.job(id)?.state)
+        val step = journal.steps(id).single()
+        assertEquals(StepState.FAILED, step.state)
+        assertEquals("no space left", step.error)
+    }
+
+    @Test
+    fun failJobIsAllOrNothing() {
+        val id = journal.plan("copy", BatchId.random(), listOf("a"))
+        journal.moveJob(id, setOf(JobState.QUEUED), JobState.RUNNING)
+        journal.startStep(id, 0)
+        val faulty = Journal(openDatabase(FaultySqlDriver(driver, Fault(2) { throw IOException("disk full") })), clock)
+
+        assertFailsWith<IOException> { faulty.failJob(id, 0, "no space left") }
+
+        assertEquals(JobState.RUNNING, journal.job(id)?.state)
+        assertEquals(StepState.RUNNING, journal.steps(id).single().state)
     }
 
     @Test
