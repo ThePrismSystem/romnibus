@@ -16,3 +16,5 @@ wdth = "wdth"
 ines = "ines"
 # GoodTools tags fan translations with three-letter codes, such as [T+Fre] for French.
 fre = "fre"
+# ScreenScraper's systemesListe.php endpoint, named in the platform map's sources.
+systemes = "systemes"
