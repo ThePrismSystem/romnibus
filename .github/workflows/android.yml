@@ -13,7 +13,9 @@ concurrency:
 
 # Every job runs one step of scripts/check-android.sh, so a local run checks
 # the same things. setup-gradle checks the wrapper jar against Gradle's
-# published checksums before anything runs.
+# published checksums before anything runs. Some runs have failed at once on a
+# Gradle plugin "not found" that every rerun resolved, so a failed job logs
+# what each repository answers for the plugin markers.
 jobs:
   android-lint:
     name: android-lint
@@ -30,6 +32,9 @@ jobs:
           java-version: "17"
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       - run: scripts/check-android.sh lint
+      - name: Log plugin resolution
+        if: failure()
+        run: ./gradlew help --info --refresh-dependencies --console=plain 2>&1 | grep -E 'gradle\.plugin|Resource missing|HTTP|Could not|not found' || true
 
   android-test:
     name: android-test
@@ -46,6 +51,9 @@ jobs:
           java-version: "17"
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       - run: scripts/check-android.sh test
+      - name: Log plugin resolution
+        if: failure()
+        run: ./gradlew help --info --refresh-dependencies --console=plain 2>&1 | grep -E 'gradle\.plugin|Resource missing|HTTP|Could not|not found' || true
       - name: Upload core coverage
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
@@ -78,6 +86,9 @@ jobs:
           java-version: "17"
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       - run: scripts/check-android.sh build
+      - name: Log plugin resolution
+        if: failure()
+        run: ./gradlew help --info --refresh-dependencies --console=plain 2>&1 | grep -E 'gradle\.plugin|Resource missing|HTTP|Could not|not found' || true
 
   android-instrumented:
     name: android-instrumented
@@ -110,3 +121,6 @@ jobs:
             adb shell wm density 320
             adb emu multidisplay add 1 1240 1080 320 1739
             scripts/check-android.sh instrumented
+      - name: Log plugin resolution
+        if: failure()
+        run: ./gradlew help --info --refresh-dependencies --console=plain 2>&1 | grep -E 'gradle\.plugin|Resource missing|HTTP|Could not|not found' || true
