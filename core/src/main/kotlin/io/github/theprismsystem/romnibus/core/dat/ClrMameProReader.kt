@@ -119,11 +119,13 @@ internal class ClrMameProReader(
         return text.toString()
     }
 
+    private fun endsWord(c: Int) = c == '('.code || c == ')'.code || Character.isWhitespace(c)
+
     /** An unquoted word, up to whitespace, a parenthesis or the end. */
     private fun bare(): String {
         val text = StringBuilder()
         var c = input.read()
-        while (c >= 0 && c != '('.code && c != ')'.code && !Character.isWhitespace(c)) {
+        while (c >= 0 && !endsWord(c)) {
             text.append(c.toChar())
             c = input.read()
         }
