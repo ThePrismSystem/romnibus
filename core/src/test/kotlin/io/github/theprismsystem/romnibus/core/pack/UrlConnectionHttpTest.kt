@@ -44,6 +44,12 @@ class UrlConnectionHttpTest {
     }
 
     @Test
+    fun aMalformedUrlIsAnIOException() {
+        assertFailsWith<IOException> { http.get("not a url") }
+        assertFailsWith<IOException> { http.get("") }
+    }
+
+    @Test
     fun refusesANonHttpUrl() {
         assertFailsWith<IOException> { http.get("file:///etc/hostname") }
     }

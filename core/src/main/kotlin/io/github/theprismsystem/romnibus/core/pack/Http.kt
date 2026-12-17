@@ -5,7 +5,10 @@ import java.io.Closeable
 import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
+import java.net.MalformedURLException
 import java.net.URI
+import java.net.URISyntaxException
+import java.net.URL
 
 /** HTTP GET, so tests and a desktop build can bring their own. */
 interface Http {
@@ -36,7 +39,7 @@ class UrlConnectionHttp(
         headers: Map<String, String>,
     ): HttpResponse {
         val connection =
-            URI(url).toURL().openConnection() as? HttpURLConnection ?: throw IOException("$url isn't an HTTP URL")
+            urlOf(url).openConnection() as? HttpURLConnection ?: throw IOException("$url isn't an HTTP URL")
         connection.connectTimeout = timeoutMillis
         connection.readTimeout = timeoutMillis
         connection.instanceFollowRedirects = true
@@ -50,6 +53,21 @@ class UrlConnectionHttp(
             }
         return HttpResponse(status, names.toMap(), body ?: ByteArrayInputStream(ByteArray(0)))
     }
+
+    // URLs come from the network, so one that doesn't parse is an IOException like any other bad answer.
+    private fun urlOf(url: String): URL =
+        try {
+            URI(url).toURL()
+        } catch (e: URISyntaxException) {
+            throw malformed(url, e)
+        } catch (e: IllegalArgumentException) {
+            throw malformed(url, e)
+        }
+
+    private fun malformed(
+        url: String,
+        cause: Exception,
+    ) = MalformedURLException("\"$url\" isn't a URL").apply { initCause(cause) }
 
     private companion object {
         const val USER_AGENT = "Romnibus"

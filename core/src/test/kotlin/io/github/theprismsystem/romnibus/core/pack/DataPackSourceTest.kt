@@ -114,6 +114,14 @@ class DataPackSourceTest {
     }
 
     @Test
+    fun aMalformedAssetUrlIsAnError() {
+        val asset = """{"name": "$MANIFEST", "browser_download_url": "not a url"}"""
+        val release = """{"tag_name": "data-2026.12.14", "assets": [$asset]}"""
+        releases(release)
+        assertFailsWith<DataPackException> { source.latest() }
+    }
+
+    @Test
     fun anUnreachableServerIsAnError() {
         val port = ServerSocket(0).use { it.localPort }
         val error =
