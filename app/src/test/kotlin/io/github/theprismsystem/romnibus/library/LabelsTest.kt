@@ -72,6 +72,8 @@ class LabelsTest {
         assertEquals(Phrase(R.string.size_mb, "3.0"), sizePhrase(3L * 1024 * 1024))
         assertEquals(Phrase(R.string.size_mb, "1.5"), sizePhrase(1536L * 1024))
         assertEquals(Phrase(R.string.size_gb, "4.5"), sizePhrase(4608L * 1024 * 1024))
+        // Gigabytes are the largest unit, so a larger size stays in them.
+        assertEquals(Phrase(R.string.size_gb, "2,048.0"), sizePhrase(2048L * 1024 * 1024 * 1024))
     }
 
     @Test

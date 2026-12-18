@@ -42,6 +42,7 @@ private val LABEL = 120.dp
 private val LINE = 32.dp
 
 /** What the Details panel reads about a row beyond the row itself: its library folder and a disc's tracks. */
+@DeviceOnly
 private data class RowFacts(
     val root: String? = null,
     val tracks: List<LibraryFile> = emptyList(),
