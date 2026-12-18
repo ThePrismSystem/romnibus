@@ -186,13 +186,147 @@ class CloneListTest {
     }
 
     @Test
-    fun aFilterWithoutConditionsAlwaysApplies() {
+    fun aFilterNeedsAConditionsAndAResultsObject() {
         val list =
             CloneList.parse(
-                """{"variants": [{"group": "Game", "titles": [
-                  {"searchTerm": "Game", "filters": [{"results": {}}]}]}]}""",
+                """{"variants": [{"group": "Game", "titles": [{"searchTerm": "Game", "filters": [
+                  {"results": {"group": "No conditions"}}, {"conditions": {}},
+                  {"conditions": {}, "results": {"priority": 2}}]}]}]}""",
             )
-        assertEquals(CloneMatch("Game"), list.match("Game (USA)", "Game", emptyList(), emptyList(), ANY))
+        assertEquals(CloneMatch("Game", priority = 2), list.match("Game (USA)", "Game", emptyList(), emptyList(), ANY))
+    }
+
+    @Test
+    fun regionAndLanguageConditionsNeedEveryValueTheyName() {
+        val list =
+            CloneList.parse(
+                """{"variants": [{"group": "Demo One", "titles": [{"searchTerm": "Demo One", "filters": [
+                  {"conditions": {"matchRegions": ["Australia", "Europe"]}, "results": {"group": "Demo One v2"}},
+                  {"conditions": {"matchLanguages": ["En", "Fr"]}, "results": {"priority": 2}}]}]}]}""",
+            )
+        assertEquals(
+            CloneMatch("Demo One"),
+            list.match("Demo One (Europe) (En)", "Demo One", listOf(Region.EUROPE), listOf("En"), ANY),
+        )
+        assertEquals(
+            CloneMatch("Demo One v2", priority = 2),
+            list.match(
+                "Demo One (Australia, Europe) (En,Fr,De)",
+                "Demo One",
+                listOf(Region.AUSTRALIA, Region.EUROPE),
+                listOf("En", "Fr", "De"),
+                ANY,
+            ),
+        )
+    }
+
+    @Test
+    fun theFirstFilterToMoveTheGroupWins() {
+        val list =
+            CloneList.parse(
+                """{"variants": [{"group": "Game", "englishFriendly": true, "titles": [{"searchTerm": "Game",
+                  "filters": [
+                    {"conditions": {"matchRegions": ["Japan"]}, "results": {"group": "First", "priority": 2}},
+                    {"conditions": {}, "results": {"group": "Second", "priority": 3,
+                      "englishFriendly": false}}]}]}]}""",
+            )
+        assertEquals(
+            CloneMatch("First", priority = 3, englishFriendly = true),
+            list.match("Game (Japan)", "Game", listOf(Region.JAPAN), emptyList(), ANY),
+        )
+    }
+
+    @Test
+    fun aRegexSearchTermIgnoresCase() {
+        val list =
+            CloneList.parse(
+                """{"variants": [{"group": "Game", "titles": [{"searchTerm": "^game \\(", "nameType": "regex"}]}]}""",
+            )
+        assertEquals("Game", list.group("Game (USA)", "Game"))
+    }
+
+    @Test
+    fun aRegionFreeSearchTermMatchesTheNameWithoutItsRegionsAndLanguages() {
+        val list =
+            CloneList.parse(
+                """{"variants": [{"group": "Gundam Limited", "titles": [
+                  {"searchTerm": "Mobile Suit Gundam - Version 2.0 (Limited Edition)", "nameType": "regionFree"}]}]}""",
+            )
+        val gundam = "Mobile Suit Gundam - Version 2.0"
+        assertEquals(
+            "Gundam Limited",
+            list.group("$gundam (Japan) (En,Ja) (Limited Edition)", gundam, listOf(Region.JAPAN), listOf("En", "Ja")),
+        )
+        assertEquals(
+            "Gundam Limited",
+            list.group("$gundam (USA, Europe) (Limited Edition)", gundam, listOf(Region.USA, Region.EUROPE)),
+        )
+        assertNull(list.group("$gundam (Japan)", gundam, listOf(Region.JAPAN)))
+        assertNull(list.group("$gundam (Japan) (Limited Edition)", "$gundam (Limited Edition)", listOf(Region.USA)))
+    }
+
+    @Test
+    fun anExactSearchTermWinsOverALooseOne() {
+        val list =
+            CloneList.parse(
+                """{"variants": [
+                  {"group": "Tom and Jerry", "titles": [{"searchTerm": "Tom and Jerry"}]},
+                  {"group": "Tom vs Jerry", "titles": [{"searchTerm": "Tom & Jerry"}]}]}""",
+            )
+        assertEquals("Tom vs Jerry", list.group("Tom & Jerry (USA)", "Tom & Jerry"))
+        assertEquals("Tom and Jerry", list.group("Tom and Jerry (USA)", "tom and jerry"))
+        assertNull(list.group("Tom + Jerry (USA)", "Tom + Jerry"))
+    }
+
+    @Test
+    fun aLooseKeyStaysWhenOneGroupHoldsBothSpellings() {
+        val list =
+            CloneList.parse(
+                """{"variants": [
+                  {"group": "Tom and Jerry", "titles": [{"searchTerm": "Tom and Jerry"}, {"searchTerm": "Tom & Jerry"}]},
+                  {"group": "Pac and Pal", "titles": [{"searchTerm": "Pac and Pal"}]},
+                  {"group": "Pac & Pal", "titles": [{"searchTerm": "Pac & Pal"}]},
+                  {"group": "Pac + Pal", "titles": [{"searchTerm": "Pac + Pal"}]}]}""",
+            )
+        assertEquals("Tom and Jerry", list.group("Tom + Jerry (USA)", "Tom + Jerry"))
+        assertNull(list.group("Pac-and-Pal (Japan)", "Pac-and-Pal"))
+    }
+
+    @Test
+    fun fullNamesComeBeforeShortNamesAndShortNamesBeforeRegexes() {
+        val list =
+            CloneList.parse(
+                """{"variants": [
+                  {"group": "Regex", "titles": [{"searchTerm": "^Game", "nameType": "regex"}]},
+                  {"group": "Short", "titles": [{"searchTerm": "Game"}]},
+                  {"group": "Full", "titles": [{"searchTerm": "Game (USA)", "nameType": "full"}]}]}""",
+            )
+        assertEquals("Full", list.group("Game (USA)", "Game"))
+        assertEquals("Short", list.group("Game (Europe)", "Game"))
+        assertEquals("Regex", list.group("Game Plus (Europe)", "Game Plus"))
+    }
+
+    @Test
+    fun aFilterOfTheWrongShapeIsAFormatErrorWhenRead() {
+        val bad =
+            listOf(
+                """{"conditions": {"matchRegions": "Japan"}, "results": {}}""",
+                """{"conditions": {"matchLanguages": [["En"]]}, "results": {}}""",
+                """{"conditions": {"regionOrder": {"higherRegions": "Japan"}}, "results": {}}""",
+                """{"conditions": [], "results": {}}""",
+                """{"conditions": {}, "results": {"priority": "two"}}""",
+                """{"conditions": {}, "results": {"englishFriendly": "yes"}}""",
+                """{"conditions": {}, "results": {"group": ["A"]}}""",
+                """{"conditions": {}, "results": {"group": null}}""",
+                """{"conditions": {}, "results": {"categories": "Demos"}}""",
+            )
+        for (filter in bad) {
+            assertFailsWith<RetoolFormatException>(filter) {
+                CloneList.parse(
+                    """{"variants": [{"group": "G", "titles": [{"searchTerm": "G", "filters": [$filter]}]}]}""",
+                )
+            }
+        }
     }
 
     @Test
@@ -213,6 +347,7 @@ class CloneListTest {
     fun badJsonOrABadRegexIsAFormatError() {
         assertFailsWith<RetoolFormatException> { CloneList.parse("{not json") }
         assertFailsWith<RetoolFormatException> { CloneList.parse("""{"variants": [{"titles": []}]}""") }
+        assertFailsWith<RetoolFormatException> { CloneList.parse("""{"variants": [{"group": null, "titles": []}]}""") }
         assertFailsWith<RetoolFormatException> { CloneList.parse("""{"variants": [{"group": "G", "titles": [{}]}]}""") }
         assertFailsWith<RetoolFormatException> {
             CloneList.parse(
