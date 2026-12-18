@@ -133,6 +133,7 @@ class Shell(
         val view = app.libraryView
         when (action) {
             MenuAction.SCAN -> scope.launch(Dispatchers.Main) { LibraryScans(app).scan() }
+            MenuAction.SEARCH -> view.send(ViewInput.OpenKeyboard)
             MenuAction.LIBRARY_FOLDERS -> app.roots.open()
             MenuAction.DATA_PACK -> checkPack()
             MenuAction.SWAP -> view.send(ViewInput.SwapScreens)

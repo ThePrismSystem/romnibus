@@ -139,7 +139,7 @@ class OverlaysTest {
 
     private companion object {
         val MANIFEST = DataPackManifest(1, "2026.12.21", emptyList(), emptyList())
-        val LIBRARY = arrayOf(MenuAction.SCAN, MenuAction.LIBRARY_FOLDERS, MenuAction.DATA_PACK)
+        val LIBRARY = arrayOf(MenuAction.SCAN, MenuAction.SEARCH, MenuAction.LIBRARY_FOLDERS, MenuAction.DATA_PACK)
     }
 
     @Test

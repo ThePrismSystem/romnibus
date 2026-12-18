@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -210,6 +211,9 @@ private fun SearchField(
     LaunchedEffect(field) { snapshotFlow { field.text.toString() }.collect { if (echoes.typed(it)) send(it) } }
     BasicTextField(
         state = field,
+        // The controller reaches the field with the D-pad, which opens the controller keyboard, not the system one.
+        // A tap still opens the system keyboard.
+        keyboardOptions = KeyboardOptions(showKeyboardOnFocus = false),
         lineLimits = TextFieldLineLimits.SingleLine,
         textStyle = TimetableType.body.copy(color = colors.ink),
         cursorBrush = SolidColor(colors.ink),

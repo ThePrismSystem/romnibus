@@ -171,6 +171,7 @@ private fun Key(
     Box(
         modifier
             .semantics(mergeDescendants = true) { selected = focused }
+            .testTag(keyTag(key))
             .background(fill, shape)
             .border(if (focused) FOCUS_BORDER else 1.dp, if (focused) colors.onHighlighter else colors.ink, shape),
         contentAlignment = Alignment.Center,
@@ -190,4 +191,12 @@ private fun keyLabel(key: String): String =
         KeyboardGrid.DELETE -> stringResource(R.string.hint_delete)
         KeyboardGrid.DONE -> stringResource(R.string.hint_done)
         else -> key
+    }
+
+private fun keyTag(key: String): String =
+    when (key) {
+        KeyboardGrid.SPACE -> "key-space"
+        KeyboardGrid.DELETE -> "key-delete"
+        KeyboardGrid.DONE -> "key-done"
+        else -> "key-$key"
     }

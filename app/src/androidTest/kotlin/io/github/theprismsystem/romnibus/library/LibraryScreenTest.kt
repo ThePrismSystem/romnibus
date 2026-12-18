@@ -47,6 +47,7 @@ import io.github.theprismsystem.romnibus.core.jobs.JobState
 import io.github.theprismsystem.romnibus.core.library.LibraryRoot
 import io.github.theprismsystem.romnibus.core.library.LibraryScanner
 import io.github.theprismsystem.romnibus.core.view.Column
+import io.github.theprismsystem.romnibus.core.view.KeyboardGrid
 import io.github.theprismsystem.romnibus.core.view.LibraryRows
 import io.github.theprismsystem.romnibus.core.view.LibraryScreen
 import io.github.theprismsystem.romnibus.core.view.LibraryView
@@ -55,6 +56,8 @@ import io.github.theprismsystem.romnibus.core.view.Panel
 import io.github.theprismsystem.romnibus.core.view.ScreenMode
 import io.github.theprismsystem.romnibus.core.view.ViewInput
 import io.github.theprismsystem.romnibus.saveCapture
+import io.github.theprismsystem.romnibus.shell.MenuAction
+import io.github.theprismsystem.romnibus.shell.Overlay
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -65,6 +68,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @RunWith(AndroidJUnit4::class)
@@ -86,6 +90,7 @@ class LibraryScreenTest {
     fun setUp() {
         app.rootsOffered = true
         app.shell.close()
+        closeKeyboard()
         root = DemoLibrary.seed(app)
         app.libraryView.send(ViewInput.SetScreens(ScreenMode.AUTO))
         app.libraryView.send(ViewInput.HidePanel(false))
@@ -96,7 +101,10 @@ class LibraryScreenTest {
         }
         app.libraryView.send(ViewInput.ChoosePlatform(SNES))
         await("the SNES rows") { screen().tab?.pool == SNES && screen().rows.size == SNES_FILES }
-        // The keyboard lives in the view, not in a screen, so one a test left open is closed here.
+    }
+
+    // The keyboard lives in the view, not in a screen, so one a test leaves open would take the next test's keys.
+    private fun closeKeyboard() {
         if (screen().keyboard != null) app.libraryView.send(ViewInput.Press(PadButton.B))
         await("the keyboard to close") { screen().keyboard == null }
     }
@@ -110,6 +118,7 @@ class LibraryScreenTest {
         }
         await("every activity to close") { activities<Activity>().isEmpty() }
         app.shell.close()
+        closeKeyboard()
         app.libraryView.send(ViewInput.Search(""))
         DemoLibrary.clear(app, root)
         shell("settings put system font_scale 1.0")
@@ -270,6 +279,8 @@ class LibraryScreenTest {
     fun typingWithTheControllerFillsTheSearch() {
         val main = open()
         app.libraryView.send(ViewInput.ChoosePanel(Panel.FILTER))
+        await("the Filter panel") { screen().state.panel == Panel.FILTER }
+        compose.waitForIdle()
         compose.onNodeWithTag("search").performSemanticsAction(SemanticsActions.RequestFocus)
         val panel = activities<PanelActivity>().single()
         press(panel, KeyEvent.KEYCODE_BUTTON_A)
@@ -287,6 +298,8 @@ class LibraryScreenTest {
         compose.onNodeWithTag("keyboard-text").assert(hasText("al"))
         capture("panels", "keyboard")
         capture("library", "keyboard-table")
+        // The D-pad put the field in focus a while ago; that alone mustn't raise the system keyboard, on either display.
+        assertFalse("mInputShown=true" in shellOutput("dumpsys input_method"), "the system keyboard opened on focus")
         press(main, KeyEvent.KEYCODE_BUTTON_START)
         await("the keyboard to close") { screen().keyboard == null }
         assertEquals("al", screen().state.search)
@@ -298,7 +311,11 @@ class LibraryScreenTest {
     fun theKeyboardDocksUnderTheTableOnOneScreen() {
         app.libraryView.send(ViewInput.SetScreens(ScreenMode.ONE))
         val main = open(panels = null)
-        app.libraryView.send(ViewInput.OpenKeyboard)
+        // On one screen every key goes to the table, so the actions menu opens the keyboard.
+        press(main, KeyEvent.KEYCODE_BUTTON_SELECT)
+        await("the actions menu") { app.shell.overlay.value is Overlay.Actions }
+        repeat(app.shell.actions().indexOf(MenuAction.SEARCH)) { press(main, KeyEvent.KEYCODE_DPAD_DOWN) }
+        press(main, KeyEvent.KEYCODE_BUTTON_A)
         await("the keyboard") { screen().keyboard != null }
         compose.onNodeWithTag("keyboard").assertIsDisplayed()
         press(main, KeyEvent.KEYCODE_BUTTON_Y)
@@ -307,6 +324,42 @@ class LibraryScreenTest {
         press(main, KeyEvent.KEYCODE_BUTTON_B)
         await("the keyboard to close") { screen().keyboard == null }
         assertEquals("", screen().state.search)
+    }
+
+    @Test
+    fun theFocusedKeyStaysInViewAtFontScaleTwo() {
+        shell("settings put system font_scale 2.0")
+        open()
+        // A job running under the panels takes their body's room too. Nothing runs it: the screens are open already.
+        val id = app.engine.enqueue("scan", BatchId.random(), LibraryScanner(app.storage, app.library).plan())
+        try {
+            app.engine.pause(id)
+            app.journal.moveJob(id, setOf(JobState.PAUSED), JobState.RUNNING)
+            await("the running job's strip") {
+                app.shell.jobs.value.current
+                    ?.id == id
+            }
+            app.libraryView.send(ViewInput.OpenKeyboard)
+            // Up twice from "q" reaches Space, and right twice Done, the key furthest down.
+            listOf(
+                PadButton.UP,
+                PadButton.UP,
+                PadButton.RIGHT,
+                PadButton.RIGHT,
+            ).forEach { app.libraryView.send(ViewInput.Press(it)) }
+            await("Done in focus") {
+                screen().keyboard?.let { it.row == KeyboardGrid.ROWS.lastIndex && it.column == 2 } ==
+                    true
+            }
+            compose.waitForIdle()
+            val done = compose.onNodeWithTag("key-done").fetchSemanticsNode()
+            val panels = compose.onNodeWithTag("panels").fetchSemanticsNode().boundsInRoot
+            assertEquals(done.size.height.toFloat(), done.boundsInRoot.height, 1f)
+            assertTrue(done.boundsInRoot.bottom <= panels.bottom, "Done below the panel screen")
+            capture("panels", "keyboard-font-scale-2.0")
+        } finally {
+            app.journal.failJob(id, 0, "Stopped by the test")
+        }
     }
 
     @Test
@@ -430,10 +483,13 @@ class LibraryScreenTest {
 
     // Reading the output to its end waits for the command to finish.
     private fun shell(command: String) {
-        ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command)).use {
-            it.readBytes()
-        }
+        shellOutput(command)
     }
+
+    private fun shellOutput(command: String): String =
+        ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command)).use {
+            it.readBytes().decodeToString()
+        }
 
     private companion object {
         const val SNES = "snes"
