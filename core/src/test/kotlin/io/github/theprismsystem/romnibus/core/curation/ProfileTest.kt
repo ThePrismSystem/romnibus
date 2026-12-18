@@ -48,6 +48,7 @@ class ProfileTest {
     @Test
     fun unknownRegionsPassTheFilter() {
         assertTrue(regionFilter("USA").passesRegions(emptyList()))
+        assertTrue(regionFilter("USA").passesRegions(listOf(Region("Unknown"))))
     }
 
     @Test
@@ -73,9 +74,12 @@ class ProfileTest {
     }
 
     @Test
-    fun aBareLanguageListedTakesItsScripts() {
+    fun aBareLanguageMatchesItWithAnyScriptOrRegion() {
         assertEquals(0, englishFirst.copy(languages = listOf("Zh")).languageRank(listOf("Zh-Hant")))
         assertEquals(1, englishFirst.copy(languages = listOf("Zh-Hans")).languageRank(listOf("Zh-Hant")))
+        assertEquals(0, englishFirst.copy(languages = listOf("Zh-Hant")).languageRank(listOf("Zh")))
+        assertTrue(languageFilter("Pt-BR").passesLanguages(listOf("Pt")))
+        assertFalse(languageFilter("Pt-BR").passesLanguages(listOf("Pt-PT")))
     }
 
     @Test

@@ -28,6 +28,9 @@ private val WORLD_PARTS = setOf(Region.USA, Region.EUROPE, Region.JAPAN).map { i
 
 private const val WILDCARD = "*"
 
+/** The label No-Intro gives a release whose region nobody knows. */
+private val UNKNOWN = Region("Unknown")
+
 /**
  * The user's 1G1R choices. [preset] names the preset it came from, until the user changes anything. Regions are
  * labels as names give them, and `"*"` in [regions] stands for every region not listed.
@@ -60,13 +63,14 @@ data class Profile(
 
     /**
      * Whether a release from [regions] stays. A filter keeps a release from a listed region, every release when it
-     * lists the wildcard, and one of unknown region. A World release counts as USA, Europe and Japan.
+     * lists the wildcard, and one of unknown region: with none in its name, or `(Unknown)`. A World release counts as
+     * USA, Europe and Japan.
      */
     fun passesRegions(regions: List<Region>): Boolean {
         val listed = this.regions
         return regionMode == ListMode.PRIORITY ||
             listed.isEmpty() ||
-            regions.isEmpty() ||
+            regions.all { it == UNKNOWN } ||
             WILDCARD in listed ||
             regions.any { it.label in listed || (it == Region.WORLD && WORLD_PARTS.any(listed::contains)) }
     }
@@ -88,9 +92,15 @@ data class Profile(
     fun digest(): String = Hashing.sha256(Json.encodeToString(serializer(), this).byteInputStream())
 }
 
-/** Whether [listed] covers [language]: the same tag, or a bare language such as `Zh` for its scripts `Zh-Hant`. */
+/**
+ * Whether [listed] covers [language]: the same tag, or the same language when either is bare, so `Zh` covers
+ * `Zh-Hant` and `Pt-BR` covers a release tagged only `Pt`.
+ */
 private fun covers(
     listed: String,
     language: String,
 ) = listed.equals(language, ignoreCase = true) ||
-    ('-' !in listed && language.substringBefore('-').equals(listed, ignoreCase = true))
+    (
+        ('-' !in listed || '-' !in language) &&
+            language.substringBefore('-').equals(listed.substringBefore('-'), ignoreCase = true)
+    )
