@@ -126,3 +126,13 @@ CREATE TABLE view_state (
   id INTEGER NOT NULL PRIMARY KEY CHECK (id = 0),
   json TEXT NOT NULL
 );
+
+-- Retool's files that data packs installed.
+CREATE TABLE curation_file (
+  kind TEXT NOT NULL,
+  name TEXT NOT NULL,
+  sha256 TEXT NOT NULL,
+  ref TEXT NOT NULL,
+  installed_at INTEGER NOT NULL,
+  PRIMARY KEY (kind, name)
+);

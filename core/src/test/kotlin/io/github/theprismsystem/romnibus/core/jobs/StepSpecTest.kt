@@ -27,7 +27,9 @@ class StepSpecTest {
         val import = ImportDatStep(Ref("/p"), "cd.dat.xz", "cd", "Name", DatSource.DATA_PACK)
         assertTrue(StepSpecs.encode(download).startsWith("""{"op":"download","""))
         assertTrue(StepSpecs.encode(import).startsWith("""{"op":"import_dat","""))
-        listOf(download, import).forEach { assertEquals(it, StepSpecs.decode(StepSpecs.encode(it))) }
+        val install = InstallCurationStep(Ref("/p"), "cd.clone_list.xz", "cd", "clone_list", "Name")
+        assertTrue(StepSpecs.encode(install).startsWith("""{"op":"install_curation","""))
+        listOf(download, import, install).forEach { assertEquals(it, StepSpecs.decode(StepSpecs.encode(it))) }
     }
 
     @Test

@@ -1,11 +1,15 @@
 package io.github.theprismsystem.romnibus.core.pack
 
+import io.github.theprismsystem.romnibus.core.curation.CurationFileInfo
 import io.github.theprismsystem.romnibus.core.dat.DatInfo
 import io.github.theprismsystem.romnibus.core.dat.DatSource
 import io.github.theprismsystem.romnibus.core.platform.ArcadeDatId
+import io.github.theprismsystem.romnibus.core.platform.Platforms
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 class DataPacksTest {
@@ -73,37 +77,59 @@ class DataPacksTest {
 
     @Test
     fun onlyWantedFilesArePending() {
-        val pending = DataPacks.pending(manifest(file(SNES), file(PSX)), emptyList(), listOf("snes"))
+        val pending = DataPacks.pending(manifest(file(SNES), file(PSX)), emptyList(), emptyList(), listOf("snes"))
         assertEquals(listOf(SNES), pending.map { it.name })
     }
 
     @Test
     fun arcadeFoldersWantTheirArcadeDats() {
         val fbneo = file(ArcadeDatId.FBNEO_ARCADE.datName)
-        assertEquals(listOf(fbneo), DataPacks.pending(manifest(fbneo, file(SNES)), emptyList(), listOf("fbneo")))
+        assertEquals(
+            listOf(fbneo),
+            DataPacks.pending(manifest(fbneo, file(SNES)), emptyList(), emptyList(), listOf("fbneo")),
+        )
     }
 
     @Test
     fun anInstalledFileIsNotPending() {
-        val pending = DataPacks.pending(manifest(file(SNES)), listOf(installed(SNES, "c".repeat(64))), listOf("snes"))
+        val pending =
+            DataPacks.pending(
+                manifest(file(SNES)),
+                listOf(installed(SNES, "c".repeat(64))),
+                emptyList(),
+                listOf("snes"),
+            )
         assertTrue(pending.isEmpty())
     }
 
     @Test
     fun aChangedFileIsPending() {
-        val pending = DataPacks.pending(manifest(file(SNES)), listOf(installed(SNES, "d".repeat(64))), listOf("snes"))
+        val pending =
+            DataPacks.pending(
+                manifest(file(SNES)),
+                listOf(installed(SNES, "d".repeat(64))),
+                emptyList(),
+                listOf("snes"),
+            )
         assertEquals(listOf(SNES), pending.map { it.name })
     }
 
     @Test
     fun aDatTheUserImportedIsNotPending() {
         val user = installed(SNES, "d".repeat(64), DatSource.IMPORTED)
-        assertTrue(DataPacks.pending(manifest(file(SNES)), listOf(user), listOf("snes")).isEmpty())
+        assertTrue(DataPacks.pending(manifest(file(SNES)), listOf(user), emptyList(), listOf("snes")).isEmpty())
     }
 
     @Test
     fun aRemovedImportedDatIsPendingAgain() {
-        assertEquals(listOf(SNES), DataPacks.pending(manifest(file(SNES)), emptyList(), listOf("snes")).map { it.name })
+        assertEquals(
+            listOf(
+                SNES,
+            ),
+            DataPacks.pending(manifest(file(SNES)), emptyList(), emptyList(), listOf("snes")).map {
+                it.name
+            },
+        )
     }
 
     @Test
@@ -113,35 +139,84 @@ class DataPacksTest {
             DataPacks.pending(
                 manifest(file("NEC - PC Engine - TurboGrafx 16")),
                 listOf(official),
+                emptyList(),
                 listOf("pcengine"),
             )
         assertTrue(pending.isEmpty())
     }
 
     @Test
-    fun otherKindsAreSkipped() {
-        val cloneList = file(SNES, kind = "clone_list")
-        assertTrue(DataPacks.pending(manifest(cloneList), emptyList(), listOf("snes")).isEmpty())
+    fun unknownKindsAreSkipped() {
+        val scores = file(SNES, kind = "scores")
+        assertTrue(DataPacks.pending(manifest(scores), emptyList(), emptyList(), listOf("snes")).isEmpty())
+    }
+
+    private val config = file("internal-config", kind = DataPacks.RETOOL_CONFIG)
+    private val license = file("retool-clonelists-metadata", kind = DataPacks.LICENSE)
+
+    @Test
+    fun theConfigLicenseAndTheLibraryListsArePending() {
+        val snesList = file(SNES, kind = DataPacks.CLONE_LIST)
+        val snesMetadata = file(SNES, kind = DataPacks.RETOOL_METADATA)
+        val psxList = file(PSX, kind = DataPacks.CLONE_LIST)
+        val all = manifest(file(SNES), snesList, snesMetadata, psxList, config, license)
+        val pending = DataPacks.pending(all, emptyList(), emptyList(), listOf("snes"))
+        assertEquals(listOf(file(SNES), snesList, snesMetadata, config, license), pending)
+    }
+
+    @Test
+    fun anInstalledFileIsNotPendingAgain() {
+        val snesList = file(SNES, kind = DataPacks.CLONE_LIST)
+        val installed =
+            listOf(
+                CurationFileInfo(DataPacks.CLONE_LIST, SNES, snesList.contentSha256),
+                CurationFileInfo(DataPacks.RETOOL_CONFIG, "internal-config", "d".repeat(64)),
+                CurationFileInfo(DataPacks.LICENSE, "retool-clonelists-metadata", license.contentSha256),
+            )
+        val pending = DataPacks.pending(manifest(snesList, config, license), emptyList(), installed, listOf("snes"))
+        assertEquals(listOf(config), pending)
+    }
+
+    @Test
+    fun aPlatformWithoutARetoolNameWantsNoList() {
+        val list = file("Sinclair - ZX Spectrum", kind = DataPacks.CLONE_LIST)
+        val pending = DataPacks.pending(manifest(list, config), emptyList(), emptyList(), listOf("zxspectrum"))
+        assertEquals(listOf(config), pending)
+    }
+
+    @Test
+    fun theCheckNamesEachPlatformOnce() {
+        val atariList = file("Atari - Atari 2600", kind = DataPacks.CLONE_LIST)
+        val atariMetadata = file("Atari - Atari 2600", kind = DataPacks.RETOOL_METADATA)
+        val snesList = file(SNES, kind = DataPacks.CLONE_LIST)
+        val release = release(file("Atari - 2600"), atariList, atariMetadata, snesList, config, license)
+        val check = DataPacks.check(release, emptyList(), emptyList(), listOf("atari2600", "snes"))
+        val names = listOf("atari2600", "snes").map { Platforms.all.getValue(it).name }
+        assertEquals(names, assertIs<PackCheck.Available>(check).platforms)
+        assertTrue(check.editionRules)
+        val configInstalled = listOf(CurationFileInfo(DataPacks.RETOOL_CONFIG, "internal-config", config.contentSha256))
+        val withoutConfig = DataPacks.check(release, emptyList(), configInstalled, listOf("snes"))
+        assertFalse(assertIs<PackCheck.Available>(withoutConfig).editionRules)
     }
 
     private fun release(vararg files: PackFile) = PackRelease("data-2026.12.21", manifest(*files), emptyMap())
 
     @Test
     fun noReleaseIsUpToDate() {
-        assertEquals(PackCheck.UpToDate, DataPacks.check(null, emptyList(), listOf("snes")))
+        assertEquals(PackCheck.UpToDate, DataPacks.check(null, emptyList(), emptyList(), listOf("snes")))
     }
 
     @Test
     fun aReleaseWithNothingPendingIsUpToDate() {
-        assertEquals(PackCheck.UpToDate, DataPacks.check(release(file(SNES)), emptyList(), listOf("psx")))
+        assertEquals(PackCheck.UpToDate, DataPacks.check(release(file(SNES)), emptyList(), emptyList(), listOf("psx")))
     }
 
     @Test
     fun aReleaseWithPendingFilesIsAvailable() {
         val release = release(file(SNES), file(PSX))
         assertEquals(
-            PackCheck.Available(release, listOf(file(SNES))),
-            DataPacks.check(release, emptyList(), listOf("snes")),
+            PackCheck.Available(release, listOf(file(SNES)), listOf(Platforms.all.getValue("snes").name), false),
+            DataPacks.check(release, emptyList(), emptyList(), listOf("snes")),
         )
     }
 
@@ -149,7 +224,7 @@ class DataPacksTest {
     fun checkReadsRommAndOddlyCasedFolderNames() {
         val lynx = "Atari - Lynx"
         val release = release(file(SNES), file(lynx))
-        val check = DataPacks.check(release, emptyList(), listOf("SNES", "lynx", "not-a-platform"))
+        val check = DataPacks.check(release, emptyList(), emptyList(), listOf("SNES", "lynx", "not-a-platform"))
         assertEquals(listOf(SNES, lynx), (check as PackCheck.Available).files.map { it.name })
     }
 

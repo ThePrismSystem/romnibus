@@ -2,6 +2,7 @@ package io.github.theprismsystem.romnibus.core.library
 
 import app.cash.sqldelight.db.QueryResult
 import io.github.theprismsystem.romnibus.core.TestClock
+import io.github.theprismsystem.romnibus.core.curation.CurationFiles
 import io.github.theprismsystem.romnibus.core.dat.DatStore
 import io.github.theprismsystem.romnibus.core.db.RomnibusDatabase
 import io.github.theprismsystem.romnibus.core.db.openDatabase
@@ -117,7 +118,7 @@ class ScanKillRestartTest {
             Journal(db, clock),
             RoutingSteps(
                 FileSteps(storage),
-                PackSteps(storage, FakeHttp(emptyMap()), DatStore(db, clock)),
+                PackSteps(storage, FakeHttp(emptyMap()), DatStore(db, clock), CurationFiles(db, clock)),
                 ScanSteps(storage, LibraryStore(db, clock), DatStore(db, clock)),
             ),
         )

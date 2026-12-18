@@ -108,7 +108,12 @@ class OverlaysTest {
     fun thePackPromptOffersAnInstallOnlyWhenThereIsOne() {
         val found =
             PackState.Found(
-                PackCheck.Available(PackRelease("data-2026.12.21", MANIFEST, emptyMap()), emptyList()),
+                PackCheck.Available(
+                    PackRelease("data-2026.12.21", MANIFEST, emptyMap()),
+                    emptyList(),
+                    emptyList(),
+                    false,
+                ),
             )
         assertEquals(
             Hint(PadButton.A, HintAction.INSTALL, primary = true),

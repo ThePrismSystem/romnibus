@@ -3,7 +3,10 @@ package io.github.theprismsystem.romnibus.core.pack
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
 import io.github.theprismsystem.romnibus.core.TestClock
+import io.github.theprismsystem.romnibus.core.curation.CurationFileInfo
+import io.github.theprismsystem.romnibus.core.curation.CurationFiles
 import io.github.theprismsystem.romnibus.core.dat.DatStore
+import io.github.theprismsystem.romnibus.core.dat.sha256Of
 import io.github.theprismsystem.romnibus.core.db.RomnibusDatabase
 import io.github.theprismsystem.romnibus.core.db.openDatabase
 import io.github.theprismsystem.romnibus.core.fileDriver
@@ -32,7 +35,8 @@ import kotlin.test.assertTrue
 
 /**
  * Kills a data pack install at every storage call and database write, restarts it, and checks it ends as an
- * uninterrupted run does: both DATs active once with every game, the job done and no download left behind.
+ * uninterrupted run does: both DATs active once with every game, both Retool files installed with the older clone list
+ * gone, the job done and no download left behind.
  */
 class DataPackKillRestartTest {
     // As in KillRestartTest: a tmpfs keeps the many scenario databases fast.
@@ -62,12 +66,16 @@ class DataPackKillRestartTest {
 
         init {
             fileDriver(database).use { driver ->
-                engine(openDatabase(driver), volumes.storage)
-                    .enqueue(
-                        "data pack",
-                        BatchId.random(),
-                        DataPackInstaller(packsDir).steps(RELEASE, DATS.map { it.file }),
+                val db = openDatabase(driver)
+                val old =
+                    volumes.write(
+                        packsDir,
+                        "curation-${OLD_LIST.file.contentSha256}.json",
+                        OLD_LIST.text.toByteArray(),
                     )
+                CurationFiles(db, clock).put(DataPacks.CLONE_LIST, LIST.file.name, OLD_LIST.file.contentSha256, old)
+                engine(db, volumes.storage)
+                    .enqueue("data pack", BatchId.random(), DataPackInstaller(packsDir).steps(RELEASE, FILES))
             }
         }
 
@@ -78,7 +86,7 @@ class DataPackKillRestartTest {
             Journal(db, clock),
             RoutingSteps(
                 FileSteps(storage),
-                PackSteps(storage, FakeHttp(ASSETS), DatStore(db, clock, chunkGames = CHUNK)),
+                PackSteps(storage, FakeHttp(ASSETS), DatStore(db, clock, chunkGames = CHUNK), CurationFiles(db, clock)),
                 ScanSteps(storage, LibraryStore(db, clock), DatStore(db, clock)),
             ),
         )
@@ -102,7 +110,8 @@ class DataPackKillRestartTest {
         }
 
         fun assertFinished(where: String) {
-            assertEquals(emptyList(), volumes.names(packsDir), where)
+            val installed = CURATION.map { "curation-${it.file.contentSha256}.json" }.sorted()
+            assertEquals(installed, volumes.names(packsDir), where)
             fileDriver(database).use { driver ->
                 val db = openDatabase(driver)
                 val jobs = Journal(db, clock).jobs(*JobState.entries.toTypedArray())
@@ -114,6 +123,8 @@ class DataPackKillRestartTest {
                     assertEquals(GAMES.toLong(), dats.active(dat.file.name)?.games, where)
                 }
                 assertEquals(DATS.size * GAMES.toLong(), count(driver, "dat_game"), where)
+                val rows = CURATION.map { CurationFileInfo(it.file.kind, it.file.name, it.file.contentSha256) }
+                assertEquals(rows.toSet(), CurationFiles(db, clock).installed().toSet(), where)
             }
         }
 
@@ -139,12 +150,40 @@ class DataPackKillRestartTest {
                 ->
                 PackedDat(datText(name, GAMES, crcBase = i * 16), name, GAMES)
             }
-        val ASSETS = DATS.associate { "https://example.invalid/${it.file.asset}" to it.asset }
+        val LIST =
+            PackedCuration("""{"variants": [{"group": "A", "titles": [{"searchTerm": "A"}]}]}""", DataPacks.CLONE_LIST)
+        val OLD_LIST = PackedCuration("""{"variants": []}""", DataPacks.CLONE_LIST)
+        val CONFIG = PackedCuration("""{"budgetEditions": [["(Greatest Hits)", "string"]]}""", DataPacks.RETOOL_CONFIG)
+        val CURATION = listOf(LIST, CONFIG)
+        val FILES = DATS.map { it.file } + CURATION.map { it.file }
+        val ASSETS =
+            DATS.associate { "https://example.invalid/${it.file.asset}" to it.asset } +
+                CURATION.associate { "https://example.invalid/${it.file.asset}" to it.asset }
         val RELEASE =
             PackRelease(
                 "data-test",
-                DataPackManifest(DataPacks.FORMAT, "test", emptyList(), DATS.map { it.file }),
-                DATS.associate { it.file.asset to "https://example.invalid/${it.file.asset}" },
+                DataPackManifest(DataPacks.FORMAT, "test", emptyList(), FILES),
+                FILES.associate { it.asset to "https://example.invalid/${it.asset}" },
             )
     }
+}
+
+/** A Retool file as the builder would describe it, named "Pack A", with the xz bytes its asset holds. */
+private class PackedCuration(
+    val text: String,
+    kind: String,
+) {
+    val asset: ByteArray = xz(text.toByteArray())
+    val file =
+        PackFile(
+            kind = kind,
+            asset = "pack-a.$kind.xz",
+            name = "Pack A",
+            source = "retool",
+            path = "clonelists/Pack A (No-Intro).json",
+            size = asset.size.toLong(),
+            sha256 = sha256Of(asset),
+            contentSha256 = sha256Of(text.toByteArray()),
+            games = 0,
+        )
 }

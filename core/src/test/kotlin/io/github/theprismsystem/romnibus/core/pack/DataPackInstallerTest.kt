@@ -3,6 +3,7 @@ package io.github.theprismsystem.romnibus.core.pack
 import io.github.theprismsystem.romnibus.core.dat.DatSource
 import io.github.theprismsystem.romnibus.core.jobs.DownloadStep
 import io.github.theprismsystem.romnibus.core.jobs.ImportDatStep
+import io.github.theprismsystem.romnibus.core.jobs.InstallCurationStep
 import io.github.theprismsystem.romnibus.core.storage.Ref
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -28,6 +29,20 @@ class DataPackInstallerTest {
         assertEquals(DownloadStep("https://x/a", a.size, a.sha256, packs, name), steps[0])
         assertEquals(ImportDatStep(packs, name, a.contentSha256, "A", DatSource.DATA_PACK), steps[1])
         assertEquals("B", (steps[3] as ImportDatStep).datName)
+    }
+
+    @Test
+    fun curationFilesDownloadThenInstall() {
+        val list = a.copy(kind = DataPacks.CLONE_LIST, asset = "a.clone-list.json.xz", name = "Nintendo - Game Boy")
+        val withList = release.copy(assetUrls = release.assetUrls + (list.asset to "https://x/c"))
+        val name = "${list.contentSha256}.clone_list.xz"
+        assertEquals(
+            listOf(
+                DownloadStep("https://x/c", list.size, list.sha256, packs, name),
+                InstallCurationStep(packs, name, list.contentSha256, DataPacks.CLONE_LIST, list.name),
+            ),
+            DataPackInstaller(packs).steps(withList, listOf(list)),
+        )
     }
 
     @Test

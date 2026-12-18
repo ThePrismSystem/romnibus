@@ -2,6 +2,7 @@ package io.github.theprismsystem.romnibus.core.library
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import io.github.theprismsystem.romnibus.core.TestClock
+import io.github.theprismsystem.romnibus.core.curation.CurationFiles
 import io.github.theprismsystem.romnibus.core.dat.DatStore
 import io.github.theprismsystem.romnibus.core.db.RomnibusDatabase
 import io.github.theprismsystem.romnibus.core.db.openDatabase
@@ -142,7 +143,7 @@ class LibraryScannerTest {
                     journal,
                     RoutingSteps(
                         FileSteps(storage),
-                        PackSteps(storage, FakeHttp(emptyMap()), dats),
+                        PackSteps(storage, FakeHttp(emptyMap()), dats, CurationFiles(db, clock)),
                         ScanSteps(storage, library, dats),
                     ),
                 )

@@ -1,0 +1,22 @@
+-- Retool's files that data packs installed: one row per pack kind and name, naming the decompressed
+-- file the app reads. A newer version replaces the row, then its install deletes the files no row names.
+CREATE TABLE curation_file (
+  kind TEXT NOT NULL,
+  name TEXT NOT NULL,
+  sha256 TEXT NOT NULL,
+  ref TEXT NOT NULL,
+  installed_at INTEGER NOT NULL,
+  PRIMARY KEY (kind, name)
+);
+
+installed:
+SELECT kind, name, sha256 FROM curation_file ORDER BY kind, name;
+
+find:
+SELECT sha256, ref FROM curation_file WHERE kind = ? AND name = ?;
+
+refs:
+SELECT DISTINCT ref FROM curation_file;
+
+put:
+INSERT OR REPLACE INTO curation_file (kind, name, sha256, ref, installed_at) VALUES (?, ?, ?, ?, ?);
