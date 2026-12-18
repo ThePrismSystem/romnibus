@@ -195,10 +195,10 @@ private fun SearchField(
     val colors = timetable
     var focused by remember { mutableStateOf(false) }
     val field = rememberTextFieldState(text)
-    val shown by rememberUpdatedState(text)
+    val echoes = remember { SearchEchoes(text) }
     val send by rememberUpdatedState(onChange)
-    LaunchedEffect(text) { if (field.text.toString() != text) field.setTextAndPlaceCursorAtEnd(text) }
-    LaunchedEffect(field) { snapshotFlow { field.text.toString() }.collect { if (it != shown) send(it) } }
+    LaunchedEffect(text) { if (echoes.fromElsewhere(text)) field.setTextAndPlaceCursorAtEnd(text) }
+    LaunchedEffect(field) { snapshotFlow { field.text.toString() }.collect { if (echoes.typed(it)) send(it) } }
     BasicTextField(
         state = field,
         lineLimits = TextFieldLineLimits.SingleLine,

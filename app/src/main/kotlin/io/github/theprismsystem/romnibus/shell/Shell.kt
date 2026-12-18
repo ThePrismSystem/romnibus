@@ -12,6 +12,7 @@ import io.github.theprismsystem.romnibus.core.jobs.JobId
 import io.github.theprismsystem.romnibus.core.pack.DataPackException
 import io.github.theprismsystem.romnibus.core.pack.PackCheck
 import io.github.theprismsystem.romnibus.core.view.ButtonLayout
+import io.github.theprismsystem.romnibus.core.view.JobLine
 import io.github.theprismsystem.romnibus.core.view.PadButton
 import io.github.theprismsystem.romnibus.core.view.ScreenMode
 import io.github.theprismsystem.romnibus.core.view.ViewCommand
@@ -193,10 +194,14 @@ class Shell(
         }
     }
 
+    // The jobs as last read, or null before the first read.
+    private var lastLines: List<JobLine>? = null
+
     /** Reads the queue again, and the library too when a scan or a data pack install has finished since. */
     suspend fun readJobs() {
-        val before = read.value.lines
+        val before = lastLines
         read.value = withContext(Dispatchers.IO) { JobsNow(app.jobs.lines(), app.jobs.current(), app.jobs.waiting()) }
+        lastLines = read.value.lines
         if (finishedLibraryWork(before, read.value.lines)) app.libraryView.refresh()
     }
 

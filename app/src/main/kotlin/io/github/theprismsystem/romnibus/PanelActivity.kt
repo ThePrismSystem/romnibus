@@ -9,6 +9,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import io.github.theprismsystem.romnibus.core.view.InputArea
 import io.github.theprismsystem.romnibus.core.view.PadButton
@@ -25,6 +26,10 @@ import kotlinx.coroutines.launch
 @DeviceOnly
 class PanelActivity : ShellActivity() {
     override val area = InputArea.PANEL
+
+    // Covered by another app, this screen still closes when the panels go elsewhere: the table's launch of the new one
+    // would otherwise land in this task.
+    override val placesWhile = Lifecycle.State.CREATED
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

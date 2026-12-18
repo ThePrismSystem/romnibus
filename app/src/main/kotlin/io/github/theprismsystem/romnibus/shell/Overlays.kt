@@ -154,13 +154,18 @@ fun actionFor(state: JobState): JobAction? =
 
 private val LIBRARY_WORK = setOf("scan", "data-pack")
 
-/** Whether a scan or a data pack install finished between the reads [before] and [after], so the library changed. */
+/**
+ * Whether a scan or a data pack install is done in [after] that wasn't in the read [before], so the library changed. A
+ * job can be queued and done between two reads, so it needn't have been seen unfinished. With no read before, the
+ * library has just been loaded, so nothing done changes it.
+ */
 fun finishedLibraryWork(
-    before: List<JobLine>,
+    before: List<JobLine>?,
     after: List<JobLine>,
 ): Boolean {
-    val open = before.filter { it.state != JobState.DONE }.map { it.id }.toSet()
-    return after.any { it.kind in LIBRARY_WORK && it.state == JobState.DONE && it.id in open }
+    if (before == null) return false
+    val done = before.filter { it.state == JobState.DONE }.map { it.id }.toSet()
+    return after.any { it.kind in LIBRARY_WORK && it.state == JobState.DONE && it.id !in done }
 }
 
 /** What a job is called on every screen: in the queue, the strip, the prompt and the hint that starts it. */

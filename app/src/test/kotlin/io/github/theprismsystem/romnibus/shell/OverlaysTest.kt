@@ -157,18 +157,20 @@ class OverlaysTest {
     }
 
     @Test
-    fun aScanOrPackFinishingSinceTheLastReadRefreshesTheLibrary() {
+    fun aScanOrPackDoneSinceTheLastReadRefreshesTheLibrary() {
         val scan = job().copy(state = JobState.RUNNING)
         val pack = job().copy(id = JobId("p"), kind = "data-pack", state = JobState.RUNNING)
         val other = job().copy(id = JobId("o"), kind = "convert", state = JobState.RUNNING)
-        assertEquals(true, finishedLibraryWork(listOf(scan), listOf(scan.copy(state = JobState.DONE))))
+        val done = scan.copy(state = JobState.DONE)
+        assertEquals(true, finishedLibraryWork(listOf(scan), listOf(done)))
         assertEquals(true, finishedLibraryWork(listOf(pack), listOf(pack.copy(state = JobState.DONE))))
+        // Queued and done between two reads, or while no screen was reading, it was never seen unfinished.
+        assertEquals(true, finishedLibraryWork(emptyList(), listOf(done)))
         assertEquals(false, finishedLibraryWork(listOf(other), listOf(other.copy(state = JobState.DONE))))
         assertEquals(false, finishedLibraryWork(listOf(scan), listOf(scan)))
-        // A job already done at the last read, or never seen running, was read into the library before.
-        val done = scan.copy(state = JobState.DONE)
         assertEquals(false, finishedLibraryWork(listOf(done), listOf(done)))
-        assertEquals(false, finishedLibraryWork(emptyList(), listOf(done)))
+        // The first read finds the library just loaded, so jobs done before it change nothing.
+        assertEquals(false, finishedLibraryWork(null, listOf(done)))
     }
 
     private fun job() = JobLine(JobId("j"), "scan", JobState.QUEUED, 0, 3, null)

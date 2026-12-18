@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
@@ -261,21 +262,26 @@ class LibraryScreenTest {
     @Test
     fun aReopenedAppLooksTheSame() {
         val main = open()
-        val rows = screen().rows
-        await("the first row in focus") { screen().state.focused == rows[0].fileId }
-        press(main, KeyEvent.KEYCODE_BUTTON_A)
+        await("the first row in focus") { screen().state.focused == screen().rows[0].fileId }
         repeat(SCROLLED_TO) { press(main, KeyEvent.KEYCODE_DPAD_DOWN) }
+        press(main, KeyEvent.KEYCODE_BUTTON_A)
         // Every title a DAT names has a parenthesis; the two unmatched file names don't.
         app.libraryView.send(ViewInput.Search("("))
-        compose.onNode(hasTestTag("table-rows")).performScrollToIndex(SCROLLED_TO)
-        await("the scroll to settle") { screen().state.firstVisible == screen().rows[SCROLLED_TO].fileId }
+        await("the search") { screen().state.search == "(" }
+        val kept = checkNotNull(screen().state.focused)
+        compose.onNode(hasTestTag("table-rows")).performScrollToIndex(screen().rows.indexOfFirst { it.fileId == kept })
+        await("the scroll to settle") { screen().state.firstVisible == kept }
         val saved = screen().state
         main.finishAndRemoveTask()
         await("the table to close") { activities<MainActivity>().isEmpty() && activities<PanelActivity>().isEmpty() }
-        // A new view on the same store, as a process Android killed starts with.
+        // A new view on the same store, as a process Android killed starts with. The screens open on it before it has
+        // read anything, and restore what it reads.
+        val original = app.libraryView
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
         try {
             val rebuilt = LibraryView(LibraryRows(app.library), app.viewStore, scope)
+            app.libraryView = rebuilt
+            open()
             await("the rebuilt view") {
                 rebuilt.screen.value.loaded &&
                     rebuilt.screen.value.rows
@@ -288,15 +294,16 @@ class LibraryScreenTest {
                 assertEquals(saved.focused, focused)
                 assertEquals(saved.firstVisible, firstVisible)
             }
+            compose.waitForIdle()
+            val list = compose.onNode(hasTestTag("table-rows")).fetchSemanticsNode().boundsInRoot
+            val row = compose.onNode(hasTestTag("row-$kept"))
+            assertEquals(list.top, row.fetchSemanticsNode().boundsInRoot.top, 1f)
+            row.assert(SemanticsMatcher.expectValue(SemanticsProperties.Focused, true)).assertIsSelected()
+            capture("library", "library-reopened")
         } finally {
+            app.libraryView = original
             scope.cancel()
         }
-        open()
-        val shown = screen().rows
-        val list = compose.onNode(hasTestTag("table-rows")).fetchSemanticsNode().boundsInRoot
-        val top = compose.onNode(hasTestTag("row-${shown[SCROLLED_TO].fileId}")).fetchSemanticsNode().boundsInRoot
-        assertEquals(list.top, top.top, 1f)
-        capture("library", "library-reopened")
     }
 
     /** Opens the table on the large screen and the panels on the small one, and gives the table's activity. */
