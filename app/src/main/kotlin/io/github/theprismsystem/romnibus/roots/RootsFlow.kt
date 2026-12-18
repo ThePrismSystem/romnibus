@@ -162,6 +162,8 @@ class RootsFlow(
                 app.library.roots.remove(page.root.id)
                 app.rootAccess.release(page.root.ref)
             }
+            // The folder's games leave the table at once, not when a scan next ends.
+            app.libraryView.refresh()
             open(RootNote.Removed(RootOverlap.path(page.root.ref)))
         }
     }

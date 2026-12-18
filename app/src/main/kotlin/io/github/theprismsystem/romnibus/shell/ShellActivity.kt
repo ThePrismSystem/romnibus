@@ -68,9 +68,12 @@ abstract class ShellActivity : ComponentActivity() {
                 .filter { it.loaded }
                 .map { it.state.screens to it.state.swapped }
                 .distinctUntilChanged()
-        // Android started this activity away from the display it was sent to, so that display isn't used again.
+        // Android started this activity away from the display it was sent to, so that display isn't used again. Started
+        // again after Android moved its task, as the AYN menu does, it keeps the intent that named the old display.
         val target = intent.getIntExtra(EXTRA_DISPLAY, NO_DISPLAY)
-        if (target != NO_DISPLAY && target != displayId) shell.unreachable.update { it + target }
+        if (savedInstanceState == null && target != NO_DISPLAY && target != displayId) {
+            shell.unreachable.update { it + target }
+        }
         // Asleep, every display is off; placing then would close the panels and open them again on waking, and
         // opening them takes the keys. So placement waits while the default display is off.
         val awake = app.screens.screens().filter { screens -> screens.any { it.isDefault && it.isOn } }
@@ -193,23 +196,59 @@ abstract class ShellActivity : ComponentActivity() {
         }
     }
 
-    /** Handles a controller key when nothing is open over the library: here, every key goes to the view. */
-    protected open fun pad(
+    /** Whether this window's D-pad and A work the panels' controls, as they do while the panels have the keys. */
+    protected abstract val panelKeys: Boolean
+
+    /**
+     * Handles a controller key when nothing is open over the library. In the table every key goes to the view. In the
+     * panels the shoulders, Select, Start and B act on the view, A presses the focused control and the D-pad moves
+     * between controls; the controller keyboard takes every button while it's open.
+     */
+    private fun pad(
         event: KeyEvent,
         button: PadButton,
         down: Boolean,
-    ): Boolean {
-        app.libraryView.send(if (down) ViewInput.Press(button) else ViewInput.Release(button))
-        return true
-    }
+    ): Boolean =
+        when {
+            !panelKeys || button in VIEW_KEYS || app.libraryView.screen.value.keyboard != null -> {
+                app.libraryView.send(if (down) ViewInput.Press(button) else ViewInput.Release(button))
+                true
+            }
+            button == PadButton.A ->
+                toCompose(
+                    KeyEvent(
+                        event.downTime,
+                        event.eventTime,
+                        event.action,
+                        KeyEvent.KEYCODE_DPAD_CENTER,
+                        event.repeatCount,
+                        event.metaState,
+                        event.deviceId,
+                        event.scanCode,
+                        event.flags,
+                        event.source,
+                    ),
+                )
+            else -> toCompose(event)
+        }
 
     /** Hands [event] on to the window's views, and so to Compose, as an ordinary activity would. */
-    protected fun toCompose(event: KeyEvent): Boolean = passOn(event)
+    private fun toCompose(event: KeyEvent): Boolean = passOn(event)
 
     private companion object {
         const val JOB_READ_MILLIS = 1_000L
         const val TAG = "Romnibus"
         const val EXTRA_DISPLAY = "io.github.theprismsystem.romnibus.DISPLAY"
         const val NO_DISPLAY = -1
+        val VIEW_KEYS =
+            setOf(
+                PadButton.L1,
+                PadButton.R1,
+                PadButton.L2,
+                PadButton.R2,
+                PadButton.SELECT,
+                PadButton.START,
+                PadButton.B,
+            )
     }
 }

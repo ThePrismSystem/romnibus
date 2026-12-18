@@ -84,6 +84,7 @@ fun hintLabel(action: HintAction): Int =
         HintAction.LETTER -> R.string.hint_letter
         HintAction.SELECT -> R.string.hint_select
         HintAction.MARK_GROUP -> R.string.hint_mark_group
+        HintAction.PANELS -> R.string.hint_panels
         HintAction.ACTIONS -> R.string.hint_actions
         HintAction.BACK -> R.string.hint_back
         HintAction.CLEAR -> R.string.hint_clear

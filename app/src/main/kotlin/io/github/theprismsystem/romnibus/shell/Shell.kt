@@ -12,6 +12,7 @@ import io.github.theprismsystem.romnibus.core.jobs.JobId
 import io.github.theprismsystem.romnibus.core.pack.DataPackException
 import io.github.theprismsystem.romnibus.core.pack.PackCheck
 import io.github.theprismsystem.romnibus.core.view.ButtonLayout
+import io.github.theprismsystem.romnibus.core.view.InputArea
 import io.github.theprismsystem.romnibus.core.view.JobLine
 import io.github.theprismsystem.romnibus.core.view.PadButton
 import io.github.theprismsystem.romnibus.core.view.ScreenMode
@@ -55,6 +56,9 @@ class Shell(
     /** The display the panel screen is open on, or null. */
     val panelsOn = MutableStateFlow<Int?>(null)
 
+    /** Hands the controller between the table and the panels. */
+    val keys = ShellKeys(app, panelsOn)
+
     /** Displays Android wouldn't start Romnibus on, which placement leaves out for the rest of the process. */
     val unreachable = MutableStateFlow<Set<Int>>(emptySet())
 
@@ -67,10 +71,6 @@ class Shell(
     /** Fires when the table closes for good, so the panel screen doesn't outlive it. */
     val tableClosed = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
-    /** The table's task, which the panel screen hands the keys back to once it's open. */
-    @Volatile
-    var tableTask: Int? = null
-
     /** Set from when the table starts the panel screen until the panel screen hands the keys back. */
     @Volatile
     var handBack = false
@@ -82,6 +82,8 @@ class Shell(
                     ViewCommand.ACTIONS -> opened.value = Overlay.Actions()
                     ViewCommand.PRIMARY -> scope.launch(Dispatchers.Main) { LibraryScans(app).scan() }
                     ViewCommand.LEAVE -> leaving.tryEmit(Unit)
+                    ViewCommand.PANELS -> keys.to(InputArea.PANEL)
+                    ViewCommand.TABLE -> keys.to(InputArea.TABLE)
                     else -> Unit
                 }
             }
