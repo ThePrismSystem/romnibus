@@ -194,6 +194,36 @@ class NameParserTest {
     }
 
     @Test
+    fun numbersThatArentDatesAreNoRevision() {
+        for (name in listOf(
+            "Xtreme Cheats (UK) (02091801)",
+            "Mail Plane (USA) (Proto) (05838962)",
+            "Americana (9131-01)",
+            "Pit Boss Megastar (9244-00-01)",
+            "Game (Japan) (2001-13)",
+            "Game (Japan) (2001-02-32)",
+        )) {
+            assertEquals(Revision.ORIGINAL, parseName(name).revision, name)
+        }
+        assertEquals(listOf(listOf(1996, 8, 11)), key("BS Zelda no Densetsu (Japan) (1996-08-11)"))
+    }
+
+    @Test
+    fun aVersionTagKeepsTheNoIntroStyle() {
+        assertEquals(NameStyle.NO_INTRO, parseName("Bram Stoker's Dracula (USA) (Version 2.0)").style)
+        assertEquals(NameStyle.NO_INTRO, parseName("Game (USA) (v1.1)").style)
+        assertEquals(NameStyle.GOOD_TOOLS, parseName("Super Mario World (E) (V1.1)").style)
+    }
+
+    @Test
+    fun aTosecVersionNeedsATosecDate() {
+        val transmission = parseName("Namco Transmission v1.03 (USA)")
+        assertEquals("Namco Transmission v1.03", transmission.title)
+        assertEquals(Revision.ORIGINAL, transmission.revision)
+        assertEquals("Elite", parseName("Elite v1.2 (19xx)(Acornsoft)").title)
+    }
+
+    @Test
     fun aTosecVersionInTheTitleIsARevision() {
         val p = parseName("F1 World Grand Prix v1.011 (1999)(Video System)(PAL)")
         assertEquals("F1 World Grand Prix", p.title)
@@ -208,6 +238,8 @@ class NameParserTest {
         assertTrue(parseName("Game (USA) (Alt)").flags.alternate)
         assertTrue(parseName("Game (USA) (Alt 2)").flags.alternate)
         assertTrue(parseName("Game (USA) (Alternate Ending)").flags.alternate.not())
+        assertTrue(parseName("Golden Tee 2K (v1.00) (alt protection)").flags.alternate.not())
+        assertTrue(parseName("Trivia (Alt revision questions set 1)").flags.alternate.not())
     }
 
     @Test

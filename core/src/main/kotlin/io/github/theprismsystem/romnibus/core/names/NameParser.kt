@@ -13,7 +13,15 @@ private val REV = Regex("""rev ([0-9a-z.]+)""", RegexOption.IGNORE_CASE)
 private val VER = Regex("""(?:v|version )(\d+(?:\.\d+)*)""", RegexOption.IGNORE_CASE)
 private val BUILD = Regex("""build (\d+(?:\.\d+)*)""", RegexOption.IGNORE_CASE)
 private val RING_CODE = Regex("""RE(\d+)""")
-private val DATE = Regex("""(\d{4})-(\d{2})(?:-(\d{2}))?|(\d{4})(\d{2})(\d{2})""")
+private const val YEAR = """((?:19|20)\d\d)"""
+private const val MONTH = """(0[1-9]|1[0-2])"""
+private const val DAY = """(0[1-9]|[12]\d|3[01])"""
+private val DATE = Regex("""$YEAR-$MONTH(?:-$DAY)?|$YEAR$MONTH$DAY""")
+
+/** The date TOSEC puts first after the title, such as `(1999)` or `(19xx)`: only TOSEC names have a title version. */
+private val TOSEC_DATE = Regex("""\((?:19|20)[0-9x]{2}(?:-[0-9x]{2}(?:-[0-9x]{2})?)?\)""")
+private val GOODTOOLS_VERSION = Regex("""V\d+(?:\.\d+)*""")
+private val ALT = Regex("""Alt(?: \d+)?""")
 private val TOSEC_VERSION = Regex("""^(.*\S)\s+v(\d+(?:\.\d+)+)$""")
 private const val DISC_NUMBER = """([0-9]+|[A-H]|VIII|VII|VI|IV|V|I{1,3})"""
 private val DISC = Regex("""(?:Disc|Disk|Disco|Disque|Dysk|CD) $DISC_NUMBER(?: of $DISC_NUMBER)?""")
@@ -162,7 +170,6 @@ private val PAREN_FLAGS: Map<String, (DumpFlags) -> DumpFlags> =
         "unl" to { f -> f.copy(unlicensed = true) },
         "pirate" to { f -> f.copy(pirate = true) },
         "pd" to { f -> f.copy(publicDomain = true) },
-        "alt" to { f -> f.copy(alternate = true) },
     )
 
 /** GoodTools dump codes in brackets, such as `[b1]` or `[h2C]`, by their letter. */
@@ -187,7 +194,7 @@ fun parseName(fileName: String): ParsedName {
     val start = LEADING_TOKENS.find(stem)?.range?.let { it.last + 1 } ?: 0
     val cut = stem.indexOfAny(charArrayOf('(', '['), start).let { if (it < 0) stem.length else it }
     val name = NameBuilder(stem.substring(start, cut).trim())
-    name.tosecVersion()
+    if (TOSEC_DATE.find(stem, cut)?.range?.first == cut) name.tosecVersion()
     val tokens = TOKEN.findAll(stem.substring(0, start)).toList() + TOKEN.findAll(stem, cut).toList()
     for (token in tokens) {
         val inner = token.groupValues[1].trim()
@@ -310,7 +317,7 @@ private class NameBuilder(
                     revisionKey(ver.groupValues[1]),
                     if (tag.startsWith('v', ignoreCase = true)) "v${ver.groupValues[1]}" else tag,
                 )
-                goodTools = goodTools || tag.startsWith('V')
+                goodTools = goodTools || GOODTOOLS_VERSION.matches(tag)
             }
             date != null ->
                 revision(
@@ -324,6 +331,7 @@ private class NameBuilder(
                 disc = discNumber(discTag.groupValues[1])
                 discCount = discTag.groups[2]?.value?.let(::discNumber)
             }
+            ALT.matches(tag) -> flags = flags.copy(alternate = true)
             else -> parenFlag(tag)
         }
     }
