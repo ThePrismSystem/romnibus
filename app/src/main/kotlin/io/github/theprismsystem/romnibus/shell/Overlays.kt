@@ -68,10 +68,22 @@ sealed interface PackState {
 }
 
 /** What the actions menu can do. The button layout entries name the layout in use; choosing one switches it. */
-enum class MenuAction { SCAN, LIBRARY_FOLDERS, DATA_PACK, SWAP, ONE_SCREEN, BOTH_SCREENS, SHOW_PANELS, XBOX, STANDARD }
+enum class MenuAction {
+    SCAN,
+    SEARCH,
+    LIBRARY_FOLDERS,
+    DATA_PACK,
+    SWAP,
+    ONE_SCREEN,
+    BOTH_SCREENS,
+    SHOW_PANELS,
+    XBOX,
+    STANDARD,
+}
 
 /**
- * The actions for [state]: scanning always; swapping and the choice of one or two screens when a second display is
+ * The actions for [state]: scanning and searching always (on one screen, the menu is how the controller reaches the
+ * search); swapping and the choice of one or two screens when a second display is
  * there; showing the panels when they're hidden beside the table; and the button layout.
  */
 fun menuActions(
@@ -80,6 +92,7 @@ fun menuActions(
 ): List<MenuAction> =
     buildList {
         add(MenuAction.SCAN)
+        add(MenuAction.SEARCH)
         add(MenuAction.LIBRARY_FOLDERS)
         add(MenuAction.DATA_PACK)
         val both = twoScreens && state.screens == ScreenMode.AUTO
@@ -93,6 +106,7 @@ fun menuActions(
 fun actionLabel(action: MenuAction): Int =
     when (action) {
         MenuAction.SCAN -> R.string.job_scan
+        MenuAction.SEARCH -> R.string.action_search
         MenuAction.LIBRARY_FOLDERS -> R.string.action_library_folders
         MenuAction.DATA_PACK -> R.string.action_data_pack
         MenuAction.SWAP -> R.string.action_swap

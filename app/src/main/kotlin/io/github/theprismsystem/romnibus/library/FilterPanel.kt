@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -34,6 +35,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -70,7 +76,7 @@ fun FilterPanel(
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
         Heading(R.string.filter_search)
-        SearchField(state.search) { send(ViewInput.Search(it)) }
+        SearchField(state.search, onType = { send(ViewInput.OpenKeyboard) }) { send(ViewInput.Search(it)) }
         Heading(R.string.filter_quick)
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
@@ -186,10 +192,14 @@ private fun Button(
     OutlineButton(text, focused, onClick, Modifier.onFocusChanged { focused = it.isFocused }.testTag(tag))
 }
 
-/** The search box: touch opens the system keyboard. Search set from elsewhere, such as a reset view, shows here too. */
+/**
+ * The search box: touch opens the system keyboard and A opens the controller's. Search set from elsewhere, such as the
+ * controller keyboard, shows here too.
+ */
 @Composable
 private fun SearchField(
     text: String,
+    onType: () -> Unit,
     onChange: (String) -> Unit,
 ) {
     val colors = timetable
@@ -201,6 +211,9 @@ private fun SearchField(
     LaunchedEffect(field) { snapshotFlow { field.text.toString() }.collect { if (echoes.typed(it)) send(it) } }
     BasicTextField(
         state = field,
+        // The controller reaches the field with the D-pad, which opens the controller keyboard, not the system one.
+        // A tap still opens the system keyboard.
+        keyboardOptions = KeyboardOptions(showKeyboardOnFocus = false),
         lineLimits = TextFieldLineLimits.SingleLine,
         textStyle = TimetableType.body.copy(color = colors.ink),
         cursorBrush = SolidColor(colors.ink),
@@ -209,7 +222,10 @@ private fun SearchField(
                 .fillMaxWidth()
                 .heightIn(min = FIELD)
                 .onFocusChanged { focused = it.isFocused }
-                .border(
+                .onPreviewKeyEvent { event ->
+                    // A reaches the panels as the D-pad's centre; both halves of the press are kept from the field.
+                    (event.key == Key.DirectionCenter).also { if (it && event.type == KeyEventType.KeyDown) onType() }
+                }.border(
                     BorderStroke(if (focused) 2.dp else FIELD_BORDER, if (focused) colors.ink else colors.inkSecondary),
                     RoundedCornerShape(Radii.control),
                 ).testTag("search"),

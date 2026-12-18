@@ -2,7 +2,8 @@ package io.github.theprismsystem.romnibus.core.view
 
 /**
  * The library view's whole state: the saved [state], the tabs, the current [tab]'s rows ([all]) and the ones shown
- * after sorting and filtering, the table cursor over [shown], and where input goes.
+ * after sorting and filtering, the table cursor over [shown], and where input goes: the controller [keyboard] while
+ * it's open, else [area].
  */
 internal data class LibraryModel(
     val state: ViewState,
@@ -14,6 +15,7 @@ internal data class LibraryModel(
     val area: InputArea,
     val letters: List<Char> = emptyList(),
     val counts: Map<QuickFilter, Int> = emptyMap(),
+    val keyboard: KeyboardState? = null,
 ) {
     fun screen() =
         LibraryScreen(
@@ -22,12 +24,15 @@ internal data class LibraryModel(
             tab,
             shown,
             cursor.focus,
-            area,
-            Hints.of(area, cursor.selected.isNotEmpty()),
+            input,
+            Hints.of(input, cursor.selected.isNotEmpty()),
             letters,
             counts,
             loaded = true,
+            keyboard = keyboard,
         )
+
+    private val input get() = if (keyboard != null) InputArea.KEYBOARD else area
 
     companion object {
         /** A view with nothing to show, for when even the tabs can't be read. */

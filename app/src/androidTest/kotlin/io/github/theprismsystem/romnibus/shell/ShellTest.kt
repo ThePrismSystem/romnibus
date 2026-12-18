@@ -414,9 +414,21 @@ class ShellTest {
     private fun awaitPlaced(
         table: Int,
         panels: Int?,
-    ) = await("the table on $table and the panels on $panels") {
-        activities<MainActivity>(Stage.RESUMED).map(::displayOf) == listOf(table) &&
-            activities<PanelActivity>().map(::displayOf) == listOfNotNull(panels)
+    ) {
+        val tables = { activities<MainActivity>(Stage.RESUMED).map(::displayOf) }
+        val panelScreens = { activities<PanelActivity>().map(::displayOf) }
+        try {
+            await("the table on $table and the panels on $panels") {
+                tables() == listOf(table) && panelScreens() == listOfNotNull(panels)
+            }
+        } catch (timedOut: IllegalStateException) {
+            // Where things are says which way placement went wrong.
+            throw IllegalStateException(
+                "${timedOut.message}: tables on ${tables()}, panels on ${panelScreens()}, panelsOn " +
+                    "${app.shell.panelsOn.value}, unreachable ${app.shell.unreachable.value}",
+                timedOut,
+            )
+        }
     }
 
     private fun awaitState(

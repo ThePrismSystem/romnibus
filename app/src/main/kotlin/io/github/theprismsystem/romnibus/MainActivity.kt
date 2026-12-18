@@ -31,6 +31,7 @@ import io.github.theprismsystem.romnibus.core.view.InputArea
 import io.github.theprismsystem.romnibus.core.view.LibraryScreen
 import io.github.theprismsystem.romnibus.core.view.PadButton
 import io.github.theprismsystem.romnibus.jobs.JobService
+import io.github.theprismsystem.romnibus.library.KeyboardSheet
 import io.github.theprismsystem.romnibus.library.LibraryBand
 import io.github.theprismsystem.romnibus.library.LibraryTable
 import io.github.theprismsystem.romnibus.roots.RootRequest
@@ -164,10 +165,13 @@ class MainActivity : ShellActivity() {
             Column(Modifier.fillMaxSize()) {
                 LibraryBand(screen, app.libraryView::send)
                 Row(Modifier.weight(1f)) {
-                    Table(screen, overlay)
+                    Table(screen, overlay, footer = !beside || screen.keyboard == null)
                     if (beside) SideColumn(screen, jobs, overlay, side = !sheet && !screen.state.panelHidden)
                 }
-                if (beside && sheet) {
+                val keyboard = screen.keyboard
+                if (beside && keyboard != null) {
+                    KeyboardSheet(keyboard, docked = true, Modifier.fillMaxWidth())
+                } else if (beside && sheet) {
                     ShellPanels(
                         screen,
                         jobs,
@@ -186,9 +190,10 @@ class MainActivity : ShellActivity() {
     private fun RowScope.Table(
         screen: LibraryScreen,
         overlay: Overlay?,
+        footer: Boolean,
     ) {
         Box(Modifier.weight(1f).fillMaxHeight().testTag("table")) {
-            LibraryTable(screen, app.libraryView::send, Modifier.fillMaxSize())
+            LibraryTable(screen, app.libraryView::send, Modifier.fillMaxSize(), footer)
             if (overlay is Overlay.Resume || overlay is Overlay.Pack) {
                 Box(Modifier.fillMaxSize().background(timetable.ground), contentAlignment = Alignment.Center) {
                     when (overlay) {

@@ -17,7 +17,8 @@ import kotlinx.coroutines.launch
 /**
  * What the library screens draw: [rows] are the current tab's rows sorted and filtered, [focus] indexes them, and
  * [letters] holds each row's letter. [counts] counts the whole tab's rows each quick filter keeps. Until [loaded], the
- * saved state hasn't been read and the screen holds only defaults.
+ * saved state hasn't been read and the screen holds only defaults. While the controller keyboard is open, [keyboard]
+ * holds what it's typing and its focused key.
  */
 data class LibraryScreen(
     val state: ViewState,
@@ -30,6 +31,7 @@ data class LibraryScreen(
     val letters: List<Char>,
     val counts: Map<QuickFilter, Int>,
     val loaded: Boolean,
+    val keyboard: KeyboardState? = null,
 )
 
 /** Everything the screens can ask of the library view. */
@@ -91,6 +93,9 @@ sealed interface ViewInput {
     data class HidePanel(
         val hidden: Boolean,
     ) : ViewInput
+
+    /** Opens the controller keyboard on the search. While it's open, every pad button goes to it. */
+    data object OpenKeyboard : ViewInput
 }
 
 /**
@@ -123,7 +128,8 @@ class LibraryView(
                 // An input whose rows can't be read leaves the view as it was.
                 val (next, command) =
                     attempt {
-                        input?.let { reducer.reduce(model, it) } ?: (reducer.open(model.state, model.area) to null)
+                        input?.let { reducer.reduce(model, it) }
+                            ?: (reducer.open(model.state, model.area).copy(keyboard = model.keyboard) to null)
                     }
                         ?: (model to null)
                 model = next

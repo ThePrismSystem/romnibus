@@ -10,6 +10,7 @@ import android.os.SystemClock
 import android.view.Display
 import android.view.KeyEvent
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -17,15 +18,17 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.toSize
 import androidx.core.content.ContextCompat
@@ -44,13 +47,17 @@ import io.github.theprismsystem.romnibus.core.jobs.JobState
 import io.github.theprismsystem.romnibus.core.library.LibraryRoot
 import io.github.theprismsystem.romnibus.core.library.LibraryScanner
 import io.github.theprismsystem.romnibus.core.view.Column
+import io.github.theprismsystem.romnibus.core.view.KeyboardGrid
 import io.github.theprismsystem.romnibus.core.view.LibraryRows
 import io.github.theprismsystem.romnibus.core.view.LibraryScreen
 import io.github.theprismsystem.romnibus.core.view.LibraryView
+import io.github.theprismsystem.romnibus.core.view.PadButton
 import io.github.theprismsystem.romnibus.core.view.Panel
 import io.github.theprismsystem.romnibus.core.view.ScreenMode
 import io.github.theprismsystem.romnibus.core.view.ViewInput
 import io.github.theprismsystem.romnibus.saveCapture
+import io.github.theprismsystem.romnibus.shell.MenuAction
+import io.github.theprismsystem.romnibus.shell.Overlay
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -61,6 +68,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @RunWith(AndroidJUnit4::class)
@@ -82,6 +90,7 @@ class LibraryScreenTest {
     fun setUp() {
         app.rootsOffered = true
         app.shell.close()
+        closeKeyboard()
         root = DemoLibrary.seed(app)
         app.libraryView.send(ViewInput.SetScreens(ScreenMode.AUTO))
         app.libraryView.send(ViewInput.HidePanel(false))
@@ -94,6 +103,24 @@ class LibraryScreenTest {
         await("the SNES rows") { screen().tab?.pool == SNES && screen().rows.size == SNES_FILES }
     }
 
+    // The view applies inputs on its own thread, which Compose's idling doesn't track, so each switch is awaited.
+    private fun choosePanel(panel: Panel) {
+        app.libraryView.send(ViewInput.ChoosePanel(panel))
+        await("the $panel panel") { screen().state.panel == panel }
+        compose.waitForIdle()
+    }
+
+    private fun awaitDetailsOf(title: String) =
+        compose.waitUntil(TIMEOUT_MILLIS) {
+            compose.onAllNodes(hasTestTag("details-title") and hasText(title)).fetchSemanticsNodes().isNotEmpty()
+        }
+
+    // The keyboard lives in the view, not in a screen, so one a test leaves open would take the next test's keys.
+    private fun closeKeyboard() {
+        if (screen().keyboard != null) app.libraryView.send(ViewInput.Press(PadButton.B))
+        await("the keyboard to close") { screen().keyboard == null }
+    }
+
     @After
     fun tearDown() {
         instrumentation.runOnMainSync {
@@ -103,6 +130,7 @@ class LibraryScreenTest {
         }
         await("every activity to close") { activities<Activity>().isEmpty() }
         app.shell.close()
+        closeKeyboard()
         app.libraryView.send(ViewInput.Search(""))
         DemoLibrary.clear(app, root)
         shell("settings put system font_scale 1.0")
@@ -174,7 +202,7 @@ class LibraryScreenTest {
     fun searchNarrowsTheRows() {
         open()
         val rows = screen().rows
-        app.libraryView.send(ViewInput.ChoosePanel(Panel.FILTER))
+        choosePanel(Panel.FILTER)
         compose.onNode(hasTestTag("search")).performTextInput("golf")
         await("the search") { screen().state.search == "golf" && screen().rows.size < rows.size }
         val golf = screen().rows
@@ -189,13 +217,13 @@ class LibraryScreenTest {
     fun hidingAColumnRemovesIt() {
         open()
         compose.onNode(hasTestTag("header-${Column.REGION}")).assertIsDisplayed()
-        app.libraryView.send(ViewInput.ChoosePanel(Panel.FILTER))
-        compose.onNode(hasTestTag("column-${Column.REGION}")).performClick()
+        choosePanel(Panel.FILTER)
+        compose.onNode(hasTestTag("column-${Column.REGION}")).performScrollTo().performClick()
         await("Region hidden") { Column.REGION in screen().state.hidden }
         compose.onNode(hasTestTag("header-${Column.REGION}")).assertDoesNotExist()
         compose.onNode(hasTestTag("header-${Column.GAME}")).assertIsDisplayed()
         capture("library", "library-no-region")
-        compose.onNode(hasTestTag("column-${Column.REGION}")).performClick()
+        compose.onNode(hasTestTag("column-${Column.REGION}")).performScrollTo().performClick()
         await("Region shown") { Column.REGION !in screen().state.hidden }
         compose.onNode(hasTestTag("header-${Column.REGION}")).assertIsDisplayed()
     }
@@ -205,20 +233,14 @@ class LibraryScreenTest {
         val main = open()
         val rows = screen().rows
         await("the first row in focus") { screen().state.focused == rows[0].fileId }
-        compose.onNode(hasTestTag("details-title")).assertTextEquals(rows[0].title)
+        awaitDetailsOf(rows[0].title)
         compose.onNode(hasTestTag("details")).assert(hasAnyDescendant(hasText(rows[0].relPath)))
         press(main, KeyEvent.KEYCODE_DPAD_DOWN)
         await("the second row in focus") { screen().state.focused == rows[1].fileId }
-        compose.onNode(hasTestTag("details-title")).assertTextEquals(rows[1].title)
+        awaitDetailsOf(rows[1].title)
         val unmatched = rows.first { !it.matched }
         app.libraryView.send(ViewInput.FocusRow(unmatched.fileId))
-        compose.waitUntil(TIMEOUT_MILLIS) {
-            compose
-                .onAllNodes(
-                    hasTestTag("details-title") and hasText(unmatched.title),
-                ).fetchSemanticsNodes()
-                .isNotEmpty()
-        }
+        awaitDetailsOf(unmatched.title)
         compose.onNode(hasTestTag("details")).assert(hasAnyDescendant(hasText("No DAT entry matches")))
         capture("panels", "details-unmatched")
     }
@@ -230,7 +252,7 @@ class LibraryScreenTest {
         app.engine.pause(id)
         app.journal.failJob(id, 0, "The SD card was taken out")
         open()
-        app.libraryView.send(ViewInput.ChoosePanel(Panel.JOBS))
+        choosePanel(Panel.JOBS)
         compose.onNode(hasTestTag("job-$id")).assertIsDisplayed().assert(hasText("The SD card was taken out"))
         capture("panels", "jobs-failed")
         compose.onNode(hasTestTag("retry-$id")).performClick()
@@ -256,6 +278,91 @@ class LibraryScreenTest {
             val id = title.config[SemanticsProperties.TestTag].removePrefix("title-")
             val row = bounds(rows.single { it.config[SemanticsProperties.TestTag] == "row-$id" })
             assertEquals(bounds(title), row.intersect(bounds(title)), "title $id cut off")
+        }
+    }
+
+    @Test
+    fun typingWithTheControllerFillsTheSearch() {
+        val main = open()
+        choosePanel(Panel.FILTER)
+        compose.onNodeWithTag("search").performSemanticsAction(SemanticsActions.RequestFocus)
+        val panel = activities<PanelActivity>().single()
+        press(panel, KeyEvent.KEYCODE_BUTTON_A)
+        await("the keyboard") { screen().keyboard != null }
+        compose.onNodeWithTag("keyboard").assertIsDisplayed()
+        // Down from "q" to "a", type it, then left twice to "l" and type that, all from the panel screen.
+        listOf(
+            KeyEvent.KEYCODE_DPAD_DOWN,
+            KeyEvent.KEYCODE_BUTTON_A,
+            KeyEvent.KEYCODE_DPAD_LEFT,
+            KeyEvent.KEYCODE_DPAD_LEFT,
+            KeyEvent.KEYCODE_BUTTON_A,
+        ).forEach { press(panel, it) }
+        await("the search to read al") { screen().state.search == "al" }
+        compose.onNodeWithTag("keyboard-text").assert(hasText("al"))
+        capture("panels", "keyboard")
+        capture("library", "keyboard-table")
+        // The D-pad put the field in focus a while ago; that alone mustn't raise the system keyboard, on either display.
+        assertFalse("mInputShown=true" in shellOutput("dumpsys input_method"), "the system keyboard opened on focus")
+        press(main, KeyEvent.KEYCODE_BUTTON_START)
+        await("the keyboard to close") { screen().keyboard == null }
+        assertEquals("al", screen().state.search)
+        assertTrue(screen().rows.isNotEmpty())
+        assertTrue(screen().rows.all { "al" in it.title.lowercase() })
+    }
+
+    @Test
+    fun theKeyboardDocksUnderTheTableOnOneScreen() {
+        app.libraryView.send(ViewInput.SetScreens(ScreenMode.ONE))
+        val main = open(panels = null)
+        // On one screen every key goes to the table, so the actions menu opens the keyboard.
+        press(main, KeyEvent.KEYCODE_BUTTON_SELECT)
+        await("the actions menu") { app.shell.overlay.value is Overlay.Actions }
+        repeat(app.shell.actions().indexOf(MenuAction.SEARCH)) { press(main, KeyEvent.KEYCODE_DPAD_DOWN) }
+        press(main, KeyEvent.KEYCODE_BUTTON_A)
+        await("the keyboard") { screen().keyboard != null }
+        compose.onNodeWithTag("keyboard").assertIsDisplayed()
+        press(main, KeyEvent.KEYCODE_BUTTON_Y)
+        await("a space") { screen().state.search == " " }
+        capture("library", "keyboard-one-screen")
+        press(main, KeyEvent.KEYCODE_BUTTON_B)
+        await("the keyboard to close") { screen().keyboard == null }
+        assertEquals("", screen().state.search)
+    }
+
+    @Test
+    fun theFocusedKeyStaysInViewAtFontScaleTwo() {
+        shell("settings put system font_scale 2.0")
+        open()
+        // A job running under the panels takes their body's room too. Nothing runs it: the screens are open already.
+        val id = app.engine.enqueue("scan", BatchId.random(), LibraryScanner(app.storage, app.library).plan())
+        try {
+            app.engine.pause(id)
+            app.journal.moveJob(id, setOf(JobState.PAUSED), JobState.RUNNING)
+            await("the running job's strip") {
+                app.shell.jobs.value.current
+                    ?.id == id
+            }
+            app.libraryView.send(ViewInput.OpenKeyboard)
+            // Up twice from "q" reaches Space, and right twice Done, the key furthest down.
+            listOf(
+                PadButton.UP,
+                PadButton.UP,
+                PadButton.RIGHT,
+                PadButton.RIGHT,
+            ).forEach { app.libraryView.send(ViewInput.Press(it)) }
+            await("Done in focus") {
+                screen().keyboard?.let { it.row == KeyboardGrid.ROWS.lastIndex && it.column == 2 } ==
+                    true
+            }
+            compose.waitForIdle()
+            val done = compose.onNodeWithTag("key-done").fetchSemanticsNode()
+            val panels = compose.onNodeWithTag("panels").fetchSemanticsNode().boundsInRoot
+            assertEquals(done.size.height.toFloat(), done.boundsInRoot.height, 1f)
+            assertTrue(done.boundsInRoot.bottom <= panels.bottom, "Done below the panel screen")
+            capture("panels", "keyboard-font-scale-2.0")
+        } finally {
+            app.journal.failJob(id, 0, "Stopped by the test")
         }
     }
 
@@ -307,12 +414,12 @@ class LibraryScreenTest {
     }
 
     /** Opens the table on the large screen and the panels on the small one, and gives the table's activity. */
-    private fun open(): MainActivity {
+    private fun open(panels: Int? = small): MainActivity {
         val intent = Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         app.startActivity(intent, ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY).toBundle())
         await("the table and the panels") {
             activities<MainActivity>(Stage.RESUMED).map(::displayOf) == listOf(Display.DEFAULT_DISPLAY) &&
-                activities<PanelActivity>().map(::displayOf) == listOf(small)
+                activities<PanelActivity>().map(::displayOf) == listOfNotNull(panels)
         }
         val main = activities<MainActivity>().single()
         awaitWindowFocus(main)
@@ -380,10 +487,13 @@ class LibraryScreenTest {
 
     // Reading the output to its end waits for the command to finish.
     private fun shell(command: String) {
-        ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command)).use {
-            it.readBytes()
-        }
+        shellOutput(command)
     }
+
+    private fun shellOutput(command: String): String =
+        ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command)).use {
+            it.readBytes().decodeToString()
+        }
 
     private companion object {
         const val SNES = "snes"

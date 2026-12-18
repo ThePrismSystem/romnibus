@@ -82,13 +82,15 @@ fun LibraryBand(
 
 /**
  * The platform's files: column headers fitted to the width and font size, a row per file with the focused one on
- * highlighter, the letter index, and the place of the focused row in the footer.
+ * highlighter, the letter index, and the place of the focused row in the footer. Without [footer], as while the
+ * controller keyboard docks under the table, the rows take its room.
  */
 @Composable
 fun LibraryTable(
     screen: LibraryScreen,
     send: (ViewInput) -> Unit,
     modifier: Modifier = Modifier,
+    footer: Boolean = true,
 ) {
     val colors = timetable
     Column(modifier.background(colors.ground)) {
@@ -112,8 +114,10 @@ fun LibraryTable(
                 modifier = Modifier.width(INDEX).fillMaxHeight(),
             )
         }
-        Box(Modifier.fillMaxWidth().height(HEAD_RULE).background(colors.ink))
-        Footer(screen)
+        if (footer) {
+            Box(Modifier.fillMaxWidth().height(HEAD_RULE).background(colors.ink))
+            Footer(screen)
+        }
     }
 }
 

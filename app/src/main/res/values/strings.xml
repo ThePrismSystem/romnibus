@@ -55,6 +55,7 @@
     <string name="hint_use_folder">Use this folder</string>
     <string name="hint_install">Install</string>
     <string name="hint_close">Close</string>
+    <string name="action_search">Search</string>
     <string name="action_library_folders">Library folders</string>
     <string name="action_data_pack">Check for a newer data pack</string>
     <string name="roots_title">Library folders</string>

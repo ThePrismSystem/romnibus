@@ -25,7 +25,9 @@ internal class ViewReducer(
         input: ViewInput,
     ): Pair<LibraryModel, ViewCommand?> =
         when (input) {
-            is ViewInput.Press -> press(model, input.button)
+            is ViewInput.Press -> model.keyboard?.let { type(model, it, input.button) } ?: press(model, input.button)
+            ViewInput.OpenKeyboard ->
+                model.copy(keyboard = KeyboardState(model.state.search, model.state.search)) to null
             is ViewInput.Release -> model.withCursor(PadInput.release(model.cursor, input.button)) to null
             is ViewInput.ChoosePlatform ->
                 (model.tabs.firstOrNull { it.pool == input.pool }?.let { switchTo(model, it) } ?: model) to null
@@ -91,6 +93,31 @@ internal class ViewReducer(
             ViewCommand.NEXT_PANEL -> moved.copy(state = moved.state.copy(panel = moved.state.panel.next(1))) to null
             else -> moved to command
         }
+    }
+
+    /** A press on the open keyboard: the search follows the text, and Done or Cancel closes the keyboard. */
+    private fun type(
+        model: LibraryModel,
+        keyboard: KeyboardState,
+        button: PadButton,
+    ): Pair<LibraryModel, ViewCommand?> {
+        val (open, search) =
+            when (val result = keyboard.press(button)) {
+                is KeyResult.Typing -> result.state to result.state.text
+                is KeyResult.Done -> null to result.text
+                is KeyResult.Cancelled -> null to result.original
+            }
+        val typed = model.copy(keyboard = open)
+        return (
+            if (search ==
+                model.state.search
+            ) {
+                typed
+            } else {
+                typed.copy(state = model.state.copy(search = search)).arranged()
+            }
+        ) to
+            null
     }
 
     /** The tab [by] places away, wrapping around; a single tab stays put. */
