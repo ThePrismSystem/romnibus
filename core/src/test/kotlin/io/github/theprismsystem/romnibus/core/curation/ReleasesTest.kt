@@ -67,7 +67,43 @@ class ReleasesTest {
         assertEquals("Game (Europe) (Disk 2)", disk.fullName)
         assertEquals(2, disk.name.disc)
         assertEquals("Game (USA)", of(candidate("x.sfc", "Game (USA)", "Another Name.sfc")).fullName)
+        val mid = "Memory Manager Plus (USA) (Unl) (Version 1.3)"
+        assertEquals(mid, of(candidate("m.bin", "Memory Manager Plus (USA) (Version 1.3)", "$mid.bin", "ps2")).fullName)
+        assertEquals(
+            "Game (USA) (Rev 1)",
+            of(candidate("x.sfc", "Game (USA) (Rev 1)", "Game (USA) (Unl).sfc")).fullName,
+        )
+        assertEquals("Game (USA)", of(candidate("x.sfc", "Game (USA)", "Game Plus (USA) (Unl).sfc")).fullName)
         assertEquals("Game (USA)", of(candidate("x.sfc", "Game (USA)", null, kind = MatchKind.NAME)).fullName)
+    }
+
+    @Test
+    fun aMatchWithoutARomNameTakesTheOfficialNameFromItsFile() {
+        val official = "Amoeba Jump (World) (NTSC) (Aftermarket) (Unl)"
+        val named = of(candidate("$official.a26", "Amoeba Jump (World)", null, "atari2600", MatchKind.NAME))
+        assertEquals(official, named.fullName)
+        assertEquals(setOf(Category.AFTERMARKET, Category.UNLICENSED), named.categories)
+        assertEquals(NameQuality.CANONICAL, named.nameQuality)
+        val bare = of(candidate("amoeba.a26", "Amoeba Jump (World)", null, "atari2600", MatchKind.NAME))
+        assertEquals("Amoeba Jump (World)", bare.fullName)
+        assertEquals(NameQuality.BARE, bare.nameQuality)
+    }
+
+    @Test
+    fun metadataIsFoundUnderTheDatGameWhenNotUnderTheFullName() {
+        curation.install(
+            DataPacks.RETOOL_METADATA,
+            "Commodore - Amiga",
+            """{"Game (Europe)": {"languages": ["De"]}, "Other (World) (Unl)": {"languages": ["nolang"]}}""",
+        )
+        assertEquals(
+            listOf("De"),
+            of(candidate("g.adf", "Game (Europe)", "Game (Europe) (Disk 2).adf", "amiga")).languages,
+        )
+        assertEquals(
+            listOf("En"),
+            of(candidate("o.adf", "Other (World)", "Other (World) (Unl).adf", "amiga")).languages,
+        )
     }
 
     @Test

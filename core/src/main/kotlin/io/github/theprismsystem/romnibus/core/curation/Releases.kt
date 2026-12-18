@@ -8,10 +8,12 @@ import io.github.theprismsystem.romnibus.core.names.Region
 import io.github.theprismsystem.romnibus.core.names.defaultLanguages
 import io.github.theprismsystem.romnibus.core.names.parseName
 import io.github.theprismsystem.romnibus.core.platform.PlatformMap
+import java.util.Locale
 
 /** Matches by the file's own bytes. */
 private val BY_BYTES = setOf(MatchKind.HASH, MatchKind.ARCADE)
 
+private val TAG = Regex("""\([^)]*\)|\[[^\]]*\]""")
 private val TRACK = Regex("""\s*\(Track \d+\)$""")
 
 /** The first word of a parenthesised group in an arcade description, such as `(USA 940125)` or `(World, set 1)`. */
@@ -59,13 +61,13 @@ class Releases(
         val fullName =
             when {
                 arcade != null -> arcade.description
-                datGame != null -> officialName(datGame, identity.datRom)
+                datGame != null -> officialName(datGame, identity.datRom ?: file)
                 else -> stem(file, candidate.kind)
             }
         val name = if (datGame == null) fileName else parseName(fullName)
         val byBytes = identity?.kind in BY_BYTES
         val regions = if (arcade == null) name.regions else arcadeRegions(arcade.description)
-        val languages = languages(name, fileName, fullName, regions, platform)
+        val languages = languages(name, fileName, listOfNotNull(fullName, datGame).distinct(), regions, platform)
         val clone = data.cloneList(platform)?.match(fullName, name.title, regions, languages, regionRank)
         val category =
             if (datGame == null || arcade != null) null else categoryOf(platform, listOf(datGame, fullName).distinct())
@@ -83,27 +85,29 @@ class Releases(
             nameQuality =
                 nameQuality(
                     fileName,
-                    identity?.datRom?.let { stem(it, FileKind.ROM) },
+                    identity?.datRom?.let { stem(it, FileKind.ROM) }
+                        ?: fullName.takeIf { datGame != null && arcade == null },
                     stem(file, candidate.kind),
                 ),
         )
     }
 
     /**
-     * The first that's non-empty of [name]'s language tags, [fileName]'s, Retool's metadata for [fullName], and the
-     * languages [regions] imply. A fan translation's own language isn't among them: it keeps its original's.
+     * The first that's non-empty of [name]'s language tags, [fileName]'s, Retool's metadata for the first of [names]
+     * it lists, and the languages [regions] imply. A fan translation's own language isn't among them: it keeps its
+     * original's.
      */
     private fun languages(
         name: ParsedName,
         fileName: ParsedName,
-        fullName: String,
+        names: List<String>,
         regions: List<Region>,
         platform: PlatformMap,
     ): List<String> {
         val editions = data.editions()
         return name.languages
             .ifEmpty { fileName.languages }
-            .ifEmpty { data.metadata(platform)?.languages(fullName).orEmpty() }
+            .ifEmpty { data.metadata(platform)?.let { m -> names.firstNotNullOfOrNull(m::languages) }.orEmpty() }
             .ifEmpty {
                 regions.mapNotNull {
                     editions.impliedLanguage(
@@ -124,15 +128,21 @@ class Releases(
 }
 
 /**
- * The name the DAT's makers gave [datGame]. libretro's DATs leave tags such as `(Unl)` and `(Alt)` off game names but
- * keep the official name on the ROM, where a disc's first track adds `(Track 01)`.
+ * The name the DAT's makers gave the file matched to [datGame], read from [named], the matched ROM's name or else the
+ * file's own. libretro's DATs leave tags such as `(Unl)` and `(Alt)` off game names but keep the official name on the
+ * ROM, where a disc's first track adds `(Track 01)`. [named] is used when it has the game's title and all its tags,
+ * in order, among its own.
  */
 private fun officialName(
     datGame: String,
-    datRom: String?,
+    named: String,
 ): String {
-    val rom = datRom?.let { stem(it, FileKind.ROM) }?.replace(TRACK, "")
-    return rom?.takeIf { it == datGame || it.startsWith("$datGame ") } ?: datGame
+    val name = stem(named, FileKind.ROM).replace(TRACK, "")
+    val tags = TAG.findAll(name).map { it.value.lowercase(Locale.ROOT) }.iterator()
+    val extends =
+        name.substringBefore(" (").equals(datGame.substringBefore(" ("), ignoreCase = true) &&
+            TAG.findAll(datGame).all { tag -> tags.asSequence().any { it == tag.value.lowercase(Locale.ROOT) } }
+    return if (extends) name else datGame
 }
 
 /** [path]'s last component without its extension; a game folder's name has none. */
