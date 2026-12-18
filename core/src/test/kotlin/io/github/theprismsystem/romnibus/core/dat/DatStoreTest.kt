@@ -351,19 +351,20 @@ class DatStoreTest {
     }
 
     @Test
-    fun gameByTitleUsesTheNormalizedTitle() {
+    fun gamesByTitleUseTheNormalizedTitle() {
         importSnes()
         val key = normalizeTitle(parseName("Super Mario World (U) [!].smc").title)
-        // Several games share the key; the first in DAT order wins.
-        assertEquals("Super Mario World (Europe)", store.gameByTitle(SNES, key))
-        assertNull(store.gameByTitle(SNES, "no such game"))
-        assertNull(store.gameByTitle("No such DAT", key))
+        val games = store.gamesByTitle(SNES, key)
+        assertEquals("Super Mario World (Europe)", games.first())
+        assertTrue(games.size > 1 && games.all { normalizeTitle(parseName(it).title) == key })
+        assertTrue(store.gamesByTitle(SNES, "no such game").isEmpty())
+        assertTrue(store.gamesByTitle("No such DAT", key).isEmpty())
     }
 
     @Test
     fun anEmptyTitleKeyFindsNothing() {
         importText(clrMamePro("1", "(Unknown)" to "00000001"))
-        assertNull(store.gameByTitle("Test", ""))
+        assertTrue(store.gamesByTitle("Test", "").isEmpty())
     }
 
     @Test

@@ -45,14 +45,16 @@ internal fun arcadeCandidate(match: ArcadeMatch) =
     candidate("${match.set}.zip", platform = "mame")
         .copy(identity = Identity(MatchKind.ARCADE, datGame = match.set, arcade = match))
 
-/** A complete arcade set described as [description]. */
+/** A complete arcade [set] described as [description], a clone of [parent] when there is one. */
 internal fun arcadeMatch(
     description: String,
     isBios: Boolean = false,
+    set: String = "set",
+    parent: String? = null,
 ) = ArcadeMatch(
-    set = "set",
-    parent = null,
-    romof = null,
+    set = set,
+    parent = parent,
+    romof = parent,
     isBios = isBios,
     description = description,
     year = null,

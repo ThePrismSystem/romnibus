@@ -149,6 +149,26 @@ class NameParserTest {
     private fun key(name: String) = parseName(name).revision.keys
 
     @Test
+    fun partTagsComeOffAName() {
+        assertEquals("Final Fantasy VII (USA)", withoutPartTags("Final Fantasy VII (USA) (Disc 1)"))
+        assertEquals("Game (Europe) (Rev 1)", withoutPartTags("Game (Europe) (Disc 2 of 3) (Rev 1)"))
+        assertEquals("Mean 18 (Europe)", withoutPartTags("Mean 18 (Europe) (Program Disk)"))
+        assertEquals("10 Top Classics (USA, Europe)", withoutPartTags("10 Top Classics (USA, Europe) (Side 3)"))
+        assertEquals("Gundam (Japan)", withoutPartTags("Gundam (Japan) (Omake Disc)"))
+        assertEquals("North & South (Europe)", withoutPartTags("North & South (Europe) (Tape 2 - Side 2)"))
+        assertEquals("Game (USA) (CD Gioco)", withoutPartTags("Game (USA) (CD Gioco)"))
+        assertEquals("Spare Parts (USA) (Partial)", withoutPartTags("Spare Parts (USA) (Partial)"))
+    }
+
+    @Test
+    fun aNamesPartIsItsPartTags() {
+        assertEquals("disc 1", partOf("Final Fantasy VII (USA) (Disc 1)"))
+        assertEquals("disk 3 - data disk", partOf("HeroQuest II (Europe) (Disk 3 - Data Disk)"))
+        assertEquals("side 2", partOf("Game (Europe) (Ocean) (Side 2)"))
+        assertNull(partOf("Game (USA) (Rev 1)"))
+    }
+
+    @Test
     fun discNumbersInEveryForm() {
         val forms =
             mapOf(

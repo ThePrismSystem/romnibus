@@ -117,7 +117,13 @@ class Identifier(
         val game =
             owned.firstNotNullOfOrNull { dat -> names.firstNotNullOfOrNull { dats.gameByName(dat, stem(it))?.name } }
                 ?: owned.firstNotNullOfOrNull { dat ->
-                    names.firstNotNullOfOrNull { dats.gameByTitle(dat, normalizeTitle(parseName(it).title)) }
+                    names.firstNotNullOfOrNull {
+                        dats
+                            .gamesByTitle(
+                                dat,
+                                normalizeTitle(parseName(it).title),
+                            ).firstOrNull()
+                    }
                 }
         return when {
             game != null -> Identity(MatchKind.NAME, game)
