@@ -28,6 +28,8 @@ data class DatGame(
     val year: String? = null,
     val manufacturer: String? = null,
     val region: String? = null,
+    /** The DAT's category for the game, such as Games or Demos. Official DATs have one; libretro's don't. */
+    val category: String? = null,
     /** clrmamepro fields with no column of their own, such as a franchise or comment. */
     val fields: Map<String, String> = emptyMap(),
     val roms: List<DatRom>,

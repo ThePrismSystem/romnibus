@@ -12,7 +12,8 @@ class RetoolMetadataTest {
               "Lagoon (Germany)": {"languages": ["De"]},
               "Lagoon (USA)": {"languages": ["En"], "localName": "Lagoon"},
               "Nameless (Japan)": {"localName": "Nameless"},
-              "Empty (Japan)": {"languages": []}
+              "Empty (Japan)": {"languages": []},
+              "Unknown (World)": {"languages": ["nolang"]}
             }""",
         )
 
@@ -25,13 +26,14 @@ class RetoolMetadataTest {
 
     @Test
     fun entriesCountEveryName() {
-        assertEquals(4, metadata.entries)
+        assertEquals(5, metadata.entries)
     }
 
     @Test
     fun anEntryWithoutLanguagesIsAbsent() {
         assertNull(metadata.languages("Nameless (Japan)"))
         assertNull(metadata.languages("Empty (Japan)"))
+        assertNull(metadata.languages("Unknown (World)"))
     }
 
     @Test
