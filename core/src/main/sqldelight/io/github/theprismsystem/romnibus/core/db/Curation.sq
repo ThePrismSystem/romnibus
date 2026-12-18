@@ -9,6 +9,12 @@ CREATE TABLE curation_file (
   PRIMARY KEY (kind, name)
 );
 
+-- The user's 1G1R profile, one row.
+CREATE TABLE curation_profile (
+  id INTEGER NOT NULL PRIMARY KEY CHECK (id = 0),
+  json TEXT NOT NULL
+);
+
 installed:
 SELECT kind, name, sha256 FROM curation_file ORDER BY kind, name;
 
@@ -20,3 +26,9 @@ SELECT DISTINCT ref FROM curation_file;
 
 put:
 INSERT OR REPLACE INTO curation_file (kind, name, sha256, ref, installed_at) VALUES (?, ?, ?, ?, ?);
+
+profile:
+SELECT json FROM curation_profile WHERE id = 0;
+
+saveProfile:
+INSERT OR REPLACE INTO curation_profile (id, json) VALUES (0, ?);
