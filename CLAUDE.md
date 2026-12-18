@@ -38,8 +38,9 @@ Each check script has one step per CI job, and `all` runs every step:
 | `scripts/check-android.sh` | `lint`, `test`, `instrumented`, `build`                                    |
 
 `scripts/data-pack.sh` isn't a check: `.github/workflows/data-pack.yml` runs its `fetch`,
-`changed` and `release` steps every Monday to publish a data pack, a `data-YYYY.MM.DD` release
-built by `:tools:run` from libretro-database. A manual run of the workflow only builds the pack
+`fetch-retool`, `changed` and `release` steps every Monday to publish a data pack, a
+`data-YYYY.MM.DD` release built by `:tools:run` from libretro-database's DATs and Retool's
+clone lists, metadata and edition tables. A manual run of the workflow only builds the pack
 unless `publish` is set.
 
 The Android steps need JDK 17 and `ANDROID_HOME`; Gradle comes from the wrapper. `all` in

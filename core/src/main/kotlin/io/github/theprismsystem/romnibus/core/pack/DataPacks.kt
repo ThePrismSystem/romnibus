@@ -15,6 +15,18 @@ object DataPacks {
 
     const val DAT = "dat"
 
+    /** A Retool clone list, named by the platform map's `retool` name. Apps before Retool data read only [DAT]. */
+    const val CLONE_LIST = "clone_list"
+
+    /** Retool's language metadata for a platform, named by its `retool` name. */
+    const val RETOOL_METADATA = "retool_metadata"
+
+    /** Retool's `internal-config.json`, with the edition tables, named `internal-config`. */
+    const val RETOOL_CONFIG = "retool_config"
+
+    /** The license of a source whose terms ask for it to travel with the data, named after the source. */
+    const val LICENSE = "license"
+
     // A newer pack may add fields; only a new format may change or remove them.
     private val json = Json { ignoreUnknownKeys = true }
     private val pretty = Json { prettyPrint = true }

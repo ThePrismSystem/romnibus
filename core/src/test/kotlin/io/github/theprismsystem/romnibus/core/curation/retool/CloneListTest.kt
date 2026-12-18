@@ -47,6 +47,11 @@ class CloneListTest {
     }
 
     @Test
+    fun theListCountsItsVariants() {
+        assertEquals(4, clones.variants)
+    }
+
+    @Test
     fun anUnknownTitleHasNoGroup() {
         assertNull(clones.match("Super Metroid (USA)", "Super Metroid", emptyList(), emptyList(), ANY))
     }
