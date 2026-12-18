@@ -103,11 +103,13 @@ class DatStore(
             .map { it.hit }
     }
 
-    /** The first game in [datName] with [titleKey]. An empty key, from a name made only of tags, finds none. */
-    fun gameByTitle(
+    /**
+     * Every game in [datName] with [titleKey], in DAT order. An empty key, from a name made only of tags, finds none.
+     */
+    fun gamesByTitle(
         datName: String,
         titleKey: String,
-    ): String? = if (titleKey.isEmpty()) null else queries.gameByTitle(datName, titleKey).executeAsOneOrNull()
+    ): List<String> = if (titleKey.isEmpty()) emptyList() else queries.gamesByTitle(datName, titleKey).executeAsList()
 
     /** The first game in [datName] named [name], ignoring ASCII case. */
     fun gameByName(

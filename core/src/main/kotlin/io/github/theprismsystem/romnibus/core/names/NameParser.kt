@@ -1,5 +1,7 @@
 package io.github.theprismsystem.romnibus.core.names
 
+import java.util.Locale
+
 /** The longest extension `parseName` strips, without its dot. */
 private const val MAX_EXTENSION_LENGTH = 5
 
@@ -25,6 +27,8 @@ private val ALT = Regex("""Alt(?: \d+)?""")
 private val TOSEC_VERSION = Regex("""^(.*\S)\s+v(\d+(?:\.\d+)+)$""")
 private const val DISC_NUMBER = """([0-9]+|[A-H]|VIII|VII|VI|IV|V|I{1,3})"""
 private val DISC = Regex("""(?:Disc|Disk|Disco|Disque|Dysk|CD) $DISC_NUMBER(?: of $DISC_NUMBER)?""")
+private val PAREN_TAG = Regex("""\s*\(([^()]*)\)""")
+private val PART_WORD = Regex("""\b(?:Disc|Disk|Side|Tape|Part)\b|^Side\d+$""", RegexOption.IGNORE_CASE)
 private val ROMAN = listOf("I", "II", "III", "IV", "V", "VI", "VII", "VIII")
 private val REVISION_PART = Regex("[0-9]+|[A-Za-z]")
 private val NDS_NUMBER = Regex("""\d{4}""")
@@ -202,6 +206,25 @@ fun parseName(fileName: String): ParsedName {
     }
     return name.build(anyToken = tokens.isNotEmpty())
 }
+
+/** Whether [tag], without its brackets, names one part of a release: a disc, disk, side, tape or part. */
+private fun isPart(tag: String) = DISC.matches(tag) || PART_WORD.containsMatchIn(tag)
+
+/**
+ * [name] without the tags naming one part of a release, such as `(Disc 2 of 3)`, `(Side 2)`, `(Program Disk)` or
+ * `(Omake Disc)`, so a release's parts share one name.
+ */
+fun withoutPartTags(name: String): String = name.replace(PAREN_TAG) { if (isPart(it.groupValues[1])) "" else it.value }
+
+/** The tags of [name] that name one part of a release, lowercased and joined, or null when it has none. */
+fun partOf(name: String): String? =
+    PAREN_TAG
+        .findAll(name)
+        .map { it.groupValues[1] }
+        .filter(::isPart)
+        .joinToString(" ")
+        .lowercase(Locale.ROOT)
+        .ifEmpty { null }
 
 private fun stripExtension(name: String): String {
     val dot = name.lastIndexOf('.')

@@ -141,11 +141,11 @@ SELECT dat.id AS dat_id, dat.name AS dat_name, dat_game.id AS game_id, dat_game.
 FROM dat_rom JOIN dat_game ON dat_game.id = dat_rom.game_id JOIN dat ON dat.id = dat_game.dat_id
 WHERE dat.state = 'ACTIVE' AND dat_rom.crc32 = ? AND dat_rom.size = ? ORDER BY dat.id, dat_game.id, dat_rom.id;
 
-gameByTitle:
-SELECT dat_game.name FROM dat_game JOIN dat ON dat.id = dat_game.dat_id
-WHERE dat.name = ? AND dat.state = 'ACTIVE' AND dat_game.title_key = ? ORDER BY dat_game.id LIMIT 1;
-
 -- COLLATE NOCASE on the comparison, so dat_game_by_name serves it.
+gamesByTitle:
+SELECT dat_game.name FROM dat_game JOIN dat ON dat.id = dat_game.dat_id
+WHERE dat.name = ? AND dat.state = 'ACTIVE' AND dat_game.title_key = ? ORDER BY dat_game.id;
+
 gameByName:
 SELECT dat_game.id, dat_game.name, dat_game.description, dat_game.cloneof, dat_game.romof, dat_game.is_bios,
   dat_game.year, dat_game.manufacturer, dat_game.category
