@@ -3,6 +3,7 @@ package io.github.theprismsystem.romnibus.shell
 import androidx.annotation.StringRes
 import io.github.theprismsystem.romnibus.R
 import io.github.theprismsystem.romnibus.core.jobs.JobId
+import io.github.theprismsystem.romnibus.core.jobs.JobState
 import io.github.theprismsystem.romnibus.core.pack.PackCheck
 import io.github.theprismsystem.romnibus.core.view.ButtonLayout
 import io.github.theprismsystem.romnibus.core.view.Hint
@@ -137,6 +138,29 @@ private fun rootsHints(page: RootsPage): List<Hint> {
         Hint(PadButton.B, if (page is RootsPage.Roots) HintAction.CLOSE else HintAction.BACK),
         if (inside) Hint(PadButton.A, HintAction.CHOOSE) else Hint(PadButton.A, HintAction.CHOOSE, primary = true),
     ) + listOfNotNull(Hint(PadButton.Y, HintAction.USE_FOLDER, primary = true).takeIf { inside })
+}
+
+/** What the Jobs panel offers to do with a job. */
+enum class JobAction { PAUSE, RESUME, RETRY }
+
+/** Pause while a job waits or runs, Resume once it's paused, Retry once it's failed, and nothing once it's done. */
+fun actionFor(state: JobState): JobAction? =
+    when (state) {
+        JobState.QUEUED, JobState.RUNNING -> JobAction.PAUSE
+        JobState.PAUSED -> JobAction.RESUME
+        JobState.FAILED -> JobAction.RETRY
+        JobState.DONE -> null
+    }
+
+private val LIBRARY_WORK = setOf("scan", "data-pack")
+
+/** Whether a scan or a data pack install finished between the reads [before] and [after], so the library changed. */
+fun finishedLibraryWork(
+    before: List<JobLine>,
+    after: List<JobLine>,
+): Boolean {
+    val open = before.filter { it.state != JobState.DONE }.map { it.id }.toSet()
+    return after.any { it.kind in LIBRARY_WORK && it.state == JobState.DONE && it.id in open }
 }
 
 /** What a job is called on every screen: in the queue, the strip, the prompt and the hint that starts it. */

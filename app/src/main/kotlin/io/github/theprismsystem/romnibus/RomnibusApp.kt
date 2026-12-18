@@ -87,8 +87,11 @@ class RomnibusApp : Application() {
             screenSource = value
         }
 
+    /** Where the library view keeps its state between runs. */
+    val viewStore: ViewStateStore by lazy { ViewStateStore(database) }
+
     /** The one library view both screens share. */
-    val libraryView: LibraryView by lazy { LibraryView(LibraryRows(library), ViewStateStore(database), screensScope) }
+    val libraryView: LibraryView by lazy { LibraryView(LibraryRows(library), viewStore, screensScope) }
 
     val jobs: JobsView by lazy { JobsView(journal) }
 

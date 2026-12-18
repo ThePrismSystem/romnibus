@@ -107,8 +107,10 @@ class PanelActivity : ShellActivity() {
             overlay,
             app.shell.actions(),
             PanelsStyle.FULL,
+            app,
             send = app.libraryView::send,
             onAction = app.shell::choose,
+            onJob = { id, action -> app.shell.act(id, action, this) },
             modifier = Modifier.fillMaxSize().testTag("panels"),
         )
     }

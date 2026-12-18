@@ -3,6 +3,7 @@
 package io.github.theprismsystem.romnibus.shell
 
 import android.content.Intent
+import androidx.activity.ComponentActivity
 import androidx.core.content.ContextCompat
 import io.github.theprismsystem.romnibus.DeviceOnly
 import io.github.theprismsystem.romnibus.LibraryScans
@@ -78,7 +79,7 @@ class Shell(
             app.libraryView.commands.collect { command ->
                 when (command) {
                     ViewCommand.ACTIONS -> opened.value = Overlay.Actions()
-                    ViewCommand.PRIMARY -> scan()
+                    ViewCommand.PRIMARY -> scope.launch(Dispatchers.Main) { LibraryScans(app).scan() }
                     ViewCommand.LEAVE -> leaving.tryEmit(Unit)
                     else -> Unit
                 }
@@ -130,7 +131,7 @@ class Shell(
         close()
         val view = app.libraryView
         when (action) {
-            MenuAction.SCAN -> scan()
+            MenuAction.SCAN -> scope.launch(Dispatchers.Main) { LibraryScans(app).scan() }
             MenuAction.LIBRARY_FOLDERS -> app.roots.open()
             MenuAction.DATA_PACK -> checkPack()
             MenuAction.SWAP -> view.send(ViewInput.SwapScreens)
@@ -192,12 +193,29 @@ class Shell(
         }
     }
 
-    /** Reads the queue again. */
+    /** Reads the queue again, and the library too when a scan or a data pack install has finished since. */
     suspend fun readJobs() {
+        val before = read.value.lines
         read.value = withContext(Dispatchers.IO) { JobsNow(app.jobs.lines(), app.jobs.current(), app.jobs.waiting()) }
+        if (finishedLibraryWork(before, read.value.lines)) app.libraryView.refresh()
     }
 
-    private fun scan() {
-        scope.launch(Dispatchers.Main) { LibraryScans(app).scan() }
+    /** Does [action] to job [id], starts the job service from [activity] for work it queued, and reads the queue. */
+    fun act(
+        id: JobId,
+        action: JobAction,
+        activity: ComponentActivity,
+    ) {
+        scope.launch(Dispatchers.Main) {
+            withContext(Dispatchers.IO) {
+                when (action) {
+                    JobAction.PAUSE -> app.engine.pause(id)
+                    JobAction.RESUME -> app.engine.resume(id)
+                    JobAction.RETRY -> app.engine.retry(id)
+                }
+            }
+            if (action != JobAction.PAUSE) JobService.startIfWork(activity)
+            readJobs()
+        }
     }
 }

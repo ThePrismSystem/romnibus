@@ -23,8 +23,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -32,8 +30,9 @@ import androidx.lifecycle.repeatOnLifecycle
 import io.github.theprismsystem.romnibus.core.view.InputArea
 import io.github.theprismsystem.romnibus.core.view.LibraryScreen
 import io.github.theprismsystem.romnibus.core.view.PadButton
-import io.github.theprismsystem.romnibus.core.view.ViewInput
 import io.github.theprismsystem.romnibus.jobs.JobService
+import io.github.theprismsystem.romnibus.library.LibraryBand
+import io.github.theprismsystem.romnibus.library.LibraryTable
 import io.github.theprismsystem.romnibus.roots.RootRequest
 import io.github.theprismsystem.romnibus.roots.RootsScreen
 import io.github.theprismsystem.romnibus.shell.ActionsMenu
@@ -48,12 +47,10 @@ import io.github.theprismsystem.romnibus.shell.SIDE_WIDTH
 import io.github.theprismsystem.romnibus.shell.ShellActivity
 import io.github.theprismsystem.romnibus.shell.hintsFor
 import io.github.theprismsystem.romnibus.ui.HintBar
-import io.github.theprismsystem.romnibus.ui.TopBand
 import io.github.theprismsystem.romnibus.ui.timetable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.text.NumberFormat
 
 /** From this Android font size up, the panels beside the table fold into a sheet under it. */
 private const val SHEET_FONT_SCALE = 1.5f
@@ -165,9 +162,9 @@ class MainActivity : ShellActivity() {
         BoxWithConstraints(Modifier.fillMaxSize().background(timetable.ground).testTag("library")) {
             val sheet = LocalDensity.current.fontScale >= SHEET_FONT_SCALE || maxWidth < SIDE_MIN_WINDOW
             Column(Modifier.fillMaxSize()) {
-                Band(screen)
+                LibraryBand(screen, app.libraryView::send)
                 Row(Modifier.weight(1f)) {
-                    Table(overlay)
+                    Table(screen, overlay)
                     if (beside) SideColumn(screen, jobs, overlay, side = !sheet && !screen.state.panelHidden)
                 }
                 if (beside && sheet) {
@@ -186,8 +183,12 @@ class MainActivity : ShellActivity() {
 
     /** The table, which the resume prompt takes the place of until it's answered. */
     @Composable
-    private fun RowScope.Table(overlay: Overlay?) {
+    private fun RowScope.Table(
+        screen: LibraryScreen,
+        overlay: Overlay?,
+    ) {
         Box(Modifier.weight(1f).fillMaxHeight().testTag("table")) {
+            LibraryTable(screen, app.libraryView::send, Modifier.fillMaxSize())
             if (overlay is Overlay.Resume || overlay is Overlay.Pack) {
                 Box(Modifier.fillMaxSize().background(timetable.ground), contentAlignment = Alignment.Center) {
                     when (overlay) {
@@ -234,28 +235,10 @@ class MainActivity : ShellActivity() {
         overlay,
         app.shell.actions(),
         style,
+        app,
         send = app.libraryView::send,
         onAction = app.shell::choose,
+        onJob = { id, action -> app.shell.act(id, action, this) },
         modifier = modifier,
     )
-
-    @Composable
-    private fun Band(screen: LibraryScreen) {
-        val numbers = NumberFormat.getIntegerInstance()
-        val tab = screen.tab
-        TopBand(
-            title = tab?.label ?: stringResource(R.string.app_name),
-            counts =
-                tab?.let {
-                    stringResource(
-                        R.string.games_in_files,
-                        pluralStringResource(R.plurals.games, it.games, numbers.format(it.games)),
-                        pluralStringResource(R.plurals.files, it.files, numbers.format(it.files)),
-                    )
-                } ?: "",
-            tabs = screen.tabs,
-            current = tab?.pool,
-            onChoose = { app.libraryView.send(ViewInput.ChoosePlatform(it)) },
-        )
-    }
 }
