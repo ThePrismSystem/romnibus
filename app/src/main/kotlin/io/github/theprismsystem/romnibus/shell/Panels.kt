@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -28,9 +29,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.theprismsystem.romnibus.DeviceOnly
 import io.github.theprismsystem.romnibus.R
+import io.github.theprismsystem.romnibus.RomnibusApp
+import io.github.theprismsystem.romnibus.core.jobs.JobId
 import io.github.theprismsystem.romnibus.core.view.JobLine
 import io.github.theprismsystem.romnibus.core.view.LibraryScreen
+import io.github.theprismsystem.romnibus.core.view.Panel
 import io.github.theprismsystem.romnibus.core.view.ViewInput
+import io.github.theprismsystem.romnibus.library.DetailsPanel
+import io.github.theprismsystem.romnibus.library.FilterPanel
+import io.github.theprismsystem.romnibus.library.JobsPanel
 import io.github.theprismsystem.romnibus.ui.HintBar
 import io.github.theprismsystem.romnibus.ui.PanelTabs
 import io.github.theprismsystem.romnibus.ui.ProgressStrip
@@ -56,7 +63,6 @@ enum class PanelsStyle { FULL, SIDE, SHEET }
 /**
  * Details, Filter and Jobs under their tabs, with the running job's progress under a 2 dp rule. The panel screen adds
  * the hint bar; the column beside the table adds a Hide control; the sheet keeps only the tabs and the running job.
- * The tabs' contents come with the library table.
  */
 @Composable
 fun Panels(
@@ -65,8 +71,10 @@ fun Panels(
     overlay: Overlay?,
     actions: List<MenuAction>,
     style: PanelsStyle,
+    app: RomnibusApp,
     send: (ViewInput) -> Unit,
     onAction: (MenuAction) -> Unit,
+    onJob: (JobId, JobAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = timetable
@@ -86,7 +94,19 @@ fun Panels(
         }
         if (style != PanelsStyle.SHEET) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                if (overlay is Overlay.Actions) ActionsMenu(actions, overlay.focus, onAction, Modifier.fillMaxWidth())
+                when (screen.state.panel) {
+                    Panel.DETAILS ->
+                        DetailsPanel(
+                            app,
+                            screen.focus?.let(screen.rows::getOrNull),
+                            Modifier.fillMaxSize(),
+                        )
+                    Panel.FILTER -> FilterPanel(screen.state, screen.counts, send, Modifier.fillMaxSize())
+                    Panel.JOBS -> JobsPanel(jobs.lines, onJob, Modifier.fillMaxSize())
+                }
+                if (overlay is Overlay.Actions) {
+                    ActionsMenu(actions, overlay.focus, onAction, Modifier.fillMaxSize().background(colors.ground))
+                }
             }
             jobs.current?.let { RunningJob(it) }
         }

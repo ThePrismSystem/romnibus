@@ -7,6 +7,7 @@ import android.content.res.Configuration
 import android.hardware.display.DisplayManager
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.provider.Settings
 import android.view.Display
 import android.view.KeyEvent
 import androidx.compose.ui.test.assert
@@ -84,6 +85,7 @@ class ShellTest {
         await("every activity to close") { activities<Activity>().isEmpty() }
         app.shell.close()
         resetView()
+        app.shell.unreachable.value = emptySet()
         app.screens = DisplayScreens(app)
         app.resumeAsked = true
         root?.let { DemoLibrary.clear(app, it) }
@@ -122,6 +124,26 @@ class ShellTest {
         awaitPlaced(table = Display.DEFAULT_DISPLAY, panels = small)
         app.libraryView.send(ViewInput.SwapScreens)
         awaitPlaced(table = small, panels = Display.DEFAULT_DISPLAY)
+        assertEquals(emptySet(), app.shell.unreachable.value)
+    }
+
+    @Test
+    fun aCoveredPanelScreenStillMovesWithASwap() {
+        launchMain(Display.DEFAULT_DISPLAY)
+        awaitPlaced(table = Display.DEFAULT_DISPLAY, panels = small)
+        // Another app over the panel screen, as when the user opens a browser there to copy a key.
+        app.startActivity(
+            Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            ActivityOptions.makeBasic().setLaunchDisplayId(small).toBundle(),
+        )
+        try {
+            await("the panel screen covered") { activities<PanelActivity>(Stage.STOPPED).isNotEmpty() }
+            app.libraryView.send(ViewInput.SwapScreens)
+            awaitPlaced(table = small, panels = Display.DEFAULT_DISPLAY)
+            assertEquals(emptySet(), app.shell.unreachable.value)
+        } finally {
+            shell("am force-stop com.android.settings")
+        }
     }
 
     @Test

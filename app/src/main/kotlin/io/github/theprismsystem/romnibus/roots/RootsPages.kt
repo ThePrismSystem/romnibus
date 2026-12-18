@@ -1,8 +1,8 @@
 package io.github.theprismsystem.romnibus.roots
 
-import androidx.annotation.StringRes
 import io.github.theprismsystem.romnibus.R
 import io.github.theprismsystem.romnibus.core.library.LibraryRoot
+import io.github.theprismsystem.romnibus.library.Phrase
 
 /** A folder the browser lists: a storage volume at the top, or a folder on one. */
 data class Folder(
@@ -37,12 +37,6 @@ sealed interface RootNote {
 
     data object Scanning : RootNote
 }
-
-/** A string resource [id] and the value it's filled with, if it takes one. */
-data class Phrase(
-    @param:StringRes val id: Int,
-    val arg: String? = null,
-)
 
 /** What the note says above the roots. */
 val RootNote.phrase: Phrase

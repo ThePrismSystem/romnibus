@@ -87,4 +87,78 @@
     <string name="pack_found">The %1$s data pack has newer DATs for these platforms:</string>
     <string name="pack_up_to_date">Your DATs match the newest data pack.</string>
     <string name="pack_failed">The data pack couldn\'t be fetched: %1$s.</string>
+    <!-- The library table -->
+    <string name="selected_count">%1$s selected</string>
+    <string name="table_place">Game %1$s of %2$s</string>
+    <string name="table_empty">No files on this platform match.</string>
+    <string name="column_game">Game</string>
+    <string name="column_region">Region</string>
+    <string name="column_language">Lang</string>
+    <string name="column_size">Size</string>
+    <string name="column_remarks">Remarks</string>
+    <string name="remark_unreadable">Couldn\'t be read: %1$s</string>
+    <string name="remark_misfiled">Misfiled, moves to %1$s/</string>
+    <string name="remark_no_match">No DAT entry matches</string>
+    <string name="remark_not_checked">No DAT for this platform yet</string>
+    <string name="remark_name_only">Matched by name only</string>
+    <string name="remark_set_incomplete">Set is missing files</string>
+    <string name="remark_needs_parent">Needs its parent set</string>
+    <string name="remark_headerless">Matched without its header</string>
+    <string name="remark_byte_order">Matched in another byte order</string>
+    <string name="size_bytes">%1$s bytes</string>
+    <string name="size_kb">%1$s KB</string>
+    <string name="size_mb">%1$s MB</string>
+    <string name="size_gb">%1$s GB</string>
+
+    <!-- The Details panel -->
+    <string name="details_none">Move to a file to see its details.</string>
+    <string name="detail_file">File</string>
+    <string name="detail_root">Library folder</string>
+    <string name="detail_size">Size</string>
+    <string name="detail_format">Format</string>
+    <string name="detail_match">Match</string>
+    <string name="detail_crc">CRC32</string>
+    <string name="detail_sha1">SHA-1</string>
+    <string name="detail_remark">Remark</string>
+    <string name="detail_tracks">Tracks</string>
+    <string name="format_raw">Uncompressed</string>
+    <string name="format_zip">ZIP</string>
+    <string name="format_7z">7z</string>
+    <string name="format_chd">CHD</string>
+    <string name="format_disc">CUE sheet</string>
+    <string name="format_playlist">M3U playlist</string>
+    <string name="format_folder">Game folder</string>
+    <string name="match_hash">By hash</string>
+    <string name="match_hash_in">By hash, in %1$s</string>
+    <string name="match_arcade">As an arcade set</string>
+    <string name="match_arcade_in">As an arcade set, in %1$s</string>
+    <string name="match_name">By name only</string>
+    <string name="match_name_in">By name only, in %1$s</string>
+    <string name="match_none">No match</string>
+    <string name="match_unhashed">Not hashed, so not checked</string>
+
+    <!-- The Filter panel -->
+    <string name="filter_search">Search</string>
+    <string name="filter_search_hint">Part of a title or file name</string>
+    <string name="filter_quick">Quick filters</string>
+    <string name="filter_sort">Sort</string>
+    <string name="filter_then_by">Then by</string>
+    <string name="filter_columns">Columns</string>
+    <string name="quick_matched">Matched</string>
+    <string name="quick_unmatched">Unmatched</string>
+    <string name="quick_misfiled">Misfiled</string>
+    <string name="sort_ascending">A to Z, smallest first</string>
+    <string name="sort_descending">Z to A, largest first</string>
+    <string name="sort_remove">Remove</string>
+
+    <!-- The Jobs panel -->
+    <string name="jobs_none">No jobs yet. A scan or a data pack install shows up here.</string>
+    <string name="job_waiting">Waiting</string>
+    <string name="job_running">Running</string>
+    <string name="job_paused">Paused</string>
+    <string name="job_failed">Failed</string>
+    <string name="job_done">Done</string>
+    <string name="job_pause">Pause</string>
+    <string name="job_resume">Resume</string>
+    <string name="job_retry">Retry</string>
 </resources>

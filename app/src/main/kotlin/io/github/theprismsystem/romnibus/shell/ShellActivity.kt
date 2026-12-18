@@ -87,7 +87,7 @@ abstract class ShellActivity : ComponentActivity() {
             }
         }
         lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
+            repeatOnLifecycle(placesWhile) {
                 merge(placed.filterNotNull(), shell.panelsClosed.mapNotNull { placed.value })
                     .collect { if (!isFinishing) place(it) }
             }
@@ -117,6 +117,9 @@ abstract class ShellActivity : ComponentActivity() {
     }
 
     private var passOn: (KeyEvent) -> Boolean = { false }
+
+    /** The least lifecycle state in which this activity follows placement. Moving starts an activity, so it waits. */
+    protected open val placesWhile = Lifecycle.State.STARTED
 
     /** Moves this activity to the display [placement] gives it, or closes it when there's none. */
     protected abstract fun place(placement: Placement)
