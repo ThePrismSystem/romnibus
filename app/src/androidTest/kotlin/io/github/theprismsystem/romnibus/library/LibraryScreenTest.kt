@@ -18,7 +18,6 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -27,6 +26,7 @@ import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
@@ -102,6 +102,18 @@ class LibraryScreenTest {
         app.libraryView.send(ViewInput.ChoosePlatform(SNES))
         await("the SNES rows") { screen().tab?.pool == SNES && screen().rows.size == SNES_FILES }
     }
+
+    // The view applies inputs on its own thread, which Compose's idling doesn't track, so each switch is awaited.
+    private fun choosePanel(panel: Panel) {
+        app.libraryView.send(ViewInput.ChoosePanel(panel))
+        await("the $panel panel") { screen().state.panel == panel }
+        compose.waitForIdle()
+    }
+
+    private fun awaitDetailsOf(title: String) =
+        compose.waitUntil(TIMEOUT_MILLIS) {
+            compose.onAllNodes(hasTestTag("details-title") and hasText(title)).fetchSemanticsNodes().isNotEmpty()
+        }
 
     // The keyboard lives in the view, not in a screen, so one a test leaves open would take the next test's keys.
     private fun closeKeyboard() {
@@ -190,7 +202,7 @@ class LibraryScreenTest {
     fun searchNarrowsTheRows() {
         open()
         val rows = screen().rows
-        app.libraryView.send(ViewInput.ChoosePanel(Panel.FILTER))
+        choosePanel(Panel.FILTER)
         compose.onNode(hasTestTag("search")).performTextInput("golf")
         await("the search") { screen().state.search == "golf" && screen().rows.size < rows.size }
         val golf = screen().rows
@@ -205,13 +217,13 @@ class LibraryScreenTest {
     fun hidingAColumnRemovesIt() {
         open()
         compose.onNode(hasTestTag("header-${Column.REGION}")).assertIsDisplayed()
-        app.libraryView.send(ViewInput.ChoosePanel(Panel.FILTER))
-        compose.onNode(hasTestTag("column-${Column.REGION}")).performClick()
+        choosePanel(Panel.FILTER)
+        compose.onNode(hasTestTag("column-${Column.REGION}")).performScrollTo().performClick()
         await("Region hidden") { Column.REGION in screen().state.hidden }
         compose.onNode(hasTestTag("header-${Column.REGION}")).assertDoesNotExist()
         compose.onNode(hasTestTag("header-${Column.GAME}")).assertIsDisplayed()
         capture("library", "library-no-region")
-        compose.onNode(hasTestTag("column-${Column.REGION}")).performClick()
+        compose.onNode(hasTestTag("column-${Column.REGION}")).performScrollTo().performClick()
         await("Region shown") { Column.REGION !in screen().state.hidden }
         compose.onNode(hasTestTag("header-${Column.REGION}")).assertIsDisplayed()
     }
@@ -221,20 +233,14 @@ class LibraryScreenTest {
         val main = open()
         val rows = screen().rows
         await("the first row in focus") { screen().state.focused == rows[0].fileId }
-        compose.onNode(hasTestTag("details-title")).assertTextEquals(rows[0].title)
+        awaitDetailsOf(rows[0].title)
         compose.onNode(hasTestTag("details")).assert(hasAnyDescendant(hasText(rows[0].relPath)))
         press(main, KeyEvent.KEYCODE_DPAD_DOWN)
         await("the second row in focus") { screen().state.focused == rows[1].fileId }
-        compose.onNode(hasTestTag("details-title")).assertTextEquals(rows[1].title)
+        awaitDetailsOf(rows[1].title)
         val unmatched = rows.first { !it.matched }
         app.libraryView.send(ViewInput.FocusRow(unmatched.fileId))
-        compose.waitUntil(TIMEOUT_MILLIS) {
-            compose
-                .onAllNodes(
-                    hasTestTag("details-title") and hasText(unmatched.title),
-                ).fetchSemanticsNodes()
-                .isNotEmpty()
-        }
+        awaitDetailsOf(unmatched.title)
         compose.onNode(hasTestTag("details")).assert(hasAnyDescendant(hasText("No DAT entry matches")))
         capture("panels", "details-unmatched")
     }
@@ -246,7 +252,7 @@ class LibraryScreenTest {
         app.engine.pause(id)
         app.journal.failJob(id, 0, "The SD card was taken out")
         open()
-        app.libraryView.send(ViewInput.ChoosePanel(Panel.JOBS))
+        choosePanel(Panel.JOBS)
         compose.onNode(hasTestTag("job-$id")).assertIsDisplayed().assert(hasText("The SD card was taken out"))
         capture("panels", "jobs-failed")
         compose.onNode(hasTestTag("retry-$id")).performClick()
@@ -278,9 +284,7 @@ class LibraryScreenTest {
     @Test
     fun typingWithTheControllerFillsTheSearch() {
         val main = open()
-        app.libraryView.send(ViewInput.ChoosePanel(Panel.FILTER))
-        await("the Filter panel") { screen().state.panel == Panel.FILTER }
-        compose.waitForIdle()
+        choosePanel(Panel.FILTER)
         compose.onNodeWithTag("search").performSemanticsAction(SemanticsActions.RequestFocus)
         val panel = activities<PanelActivity>().single()
         press(panel, KeyEvent.KEYCODE_BUTTON_A)
