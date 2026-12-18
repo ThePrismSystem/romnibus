@@ -81,9 +81,10 @@ class PanelActivity : ShellActivity() {
         button: PadButton,
         down: Boolean,
     ): Boolean =
-        when (button) {
-            in VIEW_KEYS -> super.pad(event, button, down)
-            PadButton.A ->
+        when {
+            // The controller keyboard takes every button while it's open.
+            button in VIEW_KEYS || app.libraryView.screen.value.keyboard != null -> super.pad(event, button, down)
+            button == PadButton.A ->
                 toCompose(
                     KeyEvent(
                         event.downTime,

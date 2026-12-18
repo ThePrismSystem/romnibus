@@ -100,6 +100,53 @@ class LibraryViewTest {
     }
 
     @Test
+    fun theKeyboardSearchesAsTheUserTypes() =
+        runTest {
+            val view = view()
+            view.send(ViewInput.OpenKeyboard)
+            runCurrent()
+            assertEquals(InputArea.KEYBOARD, view.screen.value.area)
+            assertEquals(Hints.of(InputArea.KEYBOARD, hasSelection = false), view.screen.value.hints)
+            // Down from "q" to "a" and type it, then left twice to "l" and type that.
+            view.sendAll(*press(PadButton.DOWN, PadButton.A, PadButton.LEFT, PadButton.LEFT, PadButton.A))
+            runCurrent()
+            assertEquals(
+                "al",
+                view.screen.value.keyboard
+                    ?.text,
+            )
+            assertEquals("al", view.screen.value.state.search)
+            assertEquals(setOf("Alpha (USA)", "Alpha (Europe)"), view.titles().toSet())
+            // A scan finishing while the user types leaves the keyboard open.
+            view.refresh()
+            runCurrent()
+            assertEquals(
+                "al",
+                view.screen.value.keyboard
+                    ?.text,
+            )
+            view.sendAll(*press(PadButton.START))
+            runCurrent()
+            assertNull(view.screen.value.keyboard)
+            assertEquals(InputArea.TABLE, view.screen.value.area)
+            assertEquals("al", view.screen.value.state.search)
+        }
+
+    @Test
+    fun cancellingTheKeyboardRestoresTheSearch() =
+        runTest {
+            val view = view()
+            view.sendAll(ViewInput.Search("bravo"), ViewInput.OpenKeyboard, *press(PadButton.X, PadButton.X))
+            runCurrent()
+            assertEquals("bra", view.screen.value.state.search)
+            view.sendAll(*press(PadButton.B))
+            runCurrent()
+            assertNull(view.screen.value.keyboard)
+            assertEquals("bravo", view.screen.value.state.search)
+            assertEquals(listOf("Bravo (USA)"), view.titles())
+        }
+
+    @Test
     fun shouldersSwitchPlatformsAndPanelsWithWrapAround() =
         runTest {
             val view = view()

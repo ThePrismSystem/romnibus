@@ -10,6 +10,7 @@ import android.os.SystemClock
 import android.view.Display
 import android.view.KeyEvent
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -24,8 +25,10 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.toSize
 import androidx.core.content.ContextCompat
@@ -47,6 +50,7 @@ import io.github.theprismsystem.romnibus.core.view.Column
 import io.github.theprismsystem.romnibus.core.view.LibraryRows
 import io.github.theprismsystem.romnibus.core.view.LibraryScreen
 import io.github.theprismsystem.romnibus.core.view.LibraryView
+import io.github.theprismsystem.romnibus.core.view.PadButton
 import io.github.theprismsystem.romnibus.core.view.Panel
 import io.github.theprismsystem.romnibus.core.view.ScreenMode
 import io.github.theprismsystem.romnibus.core.view.ViewInput
@@ -92,6 +96,9 @@ class LibraryScreenTest {
         }
         app.libraryView.send(ViewInput.ChoosePlatform(SNES))
         await("the SNES rows") { screen().tab?.pool == SNES && screen().rows.size == SNES_FILES }
+        // The keyboard lives in the view, not in a screen, so one a test left open is closed here.
+        if (screen().keyboard != null) app.libraryView.send(ViewInput.Press(PadButton.B))
+        await("the keyboard to close") { screen().keyboard == null }
     }
 
     @After
@@ -260,6 +267,49 @@ class LibraryScreenTest {
     }
 
     @Test
+    fun typingWithTheControllerFillsTheSearch() {
+        val main = open()
+        app.libraryView.send(ViewInput.ChoosePanel(Panel.FILTER))
+        compose.onNodeWithTag("search").performSemanticsAction(SemanticsActions.RequestFocus)
+        val panel = activities<PanelActivity>().single()
+        press(panel, KeyEvent.KEYCODE_BUTTON_A)
+        await("the keyboard") { screen().keyboard != null }
+        compose.onNodeWithTag("keyboard").assertIsDisplayed()
+        // Down from "q" to "a", type it, then left twice to "l" and type that, all from the panel screen.
+        listOf(
+            KeyEvent.KEYCODE_DPAD_DOWN,
+            KeyEvent.KEYCODE_BUTTON_A,
+            KeyEvent.KEYCODE_DPAD_LEFT,
+            KeyEvent.KEYCODE_DPAD_LEFT,
+            KeyEvent.KEYCODE_BUTTON_A,
+        ).forEach { press(panel, it) }
+        await("the search to read al") { screen().state.search == "al" }
+        compose.onNodeWithTag("keyboard-text").assert(hasText("al"))
+        capture("panels", "keyboard")
+        capture("library", "keyboard-table")
+        press(main, KeyEvent.KEYCODE_BUTTON_START)
+        await("the keyboard to close") { screen().keyboard == null }
+        assertEquals("al", screen().state.search)
+        assertTrue(screen().rows.isNotEmpty())
+        assertTrue(screen().rows.all { "al" in it.title.lowercase() })
+    }
+
+    @Test
+    fun theKeyboardDocksUnderTheTableOnOneScreen() {
+        app.libraryView.send(ViewInput.SetScreens(ScreenMode.ONE))
+        val main = open(panels = null)
+        app.libraryView.send(ViewInput.OpenKeyboard)
+        await("the keyboard") { screen().keyboard != null }
+        compose.onNodeWithTag("keyboard").assertIsDisplayed()
+        press(main, KeyEvent.KEYCODE_BUTTON_Y)
+        await("a space") { screen().state.search == " " }
+        capture("library", "keyboard-one-screen")
+        press(main, KeyEvent.KEYCODE_BUTTON_B)
+        await("the keyboard to close") { screen().keyboard == null }
+        assertEquals("", screen().state.search)
+    }
+
+    @Test
     fun aReopenedAppLooksTheSame() {
         val main = open()
         await("the first row in focus") { screen().state.focused == screen().rows[0].fileId }
@@ -307,12 +357,12 @@ class LibraryScreenTest {
     }
 
     /** Opens the table on the large screen and the panels on the small one, and gives the table's activity. */
-    private fun open(): MainActivity {
+    private fun open(panels: Int? = small): MainActivity {
         val intent = Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         app.startActivity(intent, ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY).toBundle())
         await("the table and the panels") {
             activities<MainActivity>(Stage.RESUMED).map(::displayOf) == listOf(Display.DEFAULT_DISPLAY) &&
-                activities<PanelActivity>().map(::displayOf) == listOf(small)
+                activities<PanelActivity>().map(::displayOf) == listOfNotNull(panels)
         }
         val main = activities<MainActivity>().single()
         awaitWindowFocus(main)

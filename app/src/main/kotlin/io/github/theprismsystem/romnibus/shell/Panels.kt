@@ -38,6 +38,7 @@ import io.github.theprismsystem.romnibus.core.view.ViewInput
 import io.github.theprismsystem.romnibus.library.DetailsPanel
 import io.github.theprismsystem.romnibus.library.FilterPanel
 import io.github.theprismsystem.romnibus.library.JobsPanel
+import io.github.theprismsystem.romnibus.library.KeyboardSheet
 import io.github.theprismsystem.romnibus.ui.HintBar
 import io.github.theprismsystem.romnibus.ui.PanelTabs
 import io.github.theprismsystem.romnibus.ui.ProgressStrip
@@ -94,15 +95,12 @@ fun Panels(
         }
         if (style != PanelsStyle.SHEET) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                when (screen.state.panel) {
-                    Panel.DETAILS ->
-                        DetailsPanel(
-                            app,
-                            screen.focus?.let(screen.rows::getOrNull),
-                            Modifier.fillMaxSize(),
-                        )
-                    Panel.FILTER -> FilterPanel(screen.state, screen.counts, send, Modifier.fillMaxSize())
-                    Panel.JOBS -> JobsPanel(jobs.lines, onJob, Modifier.fillMaxSize())
+                val keyboard = screen.keyboard
+                when {
+                    // On the panel screen the keyboard takes the body; on one screen it docks under the table.
+                    keyboard != null && style == PanelsStyle.FULL ->
+                        KeyboardSheet(keyboard, docked = false, Modifier.fillMaxSize())
+                    else -> Body(app, screen, jobs, send, onJob)
                 }
                 if (overlay is Overlay.Actions) {
                     ActionsMenu(actions, overlay.focus, onAction, Modifier.fillMaxSize().background(colors.ground))
@@ -186,3 +184,19 @@ private fun HideControl(onHide: () -> Unit) {
 
 /** The width of the column the panels take beside the table on one screen. */
 val SIDE_WIDTH = 405.dp
+
+// The open tab's panel.
+@Composable
+private fun Body(
+    app: RomnibusApp,
+    screen: LibraryScreen,
+    jobs: JobsNow,
+    send: (ViewInput) -> Unit,
+    onJob: (JobId, JobAction) -> Unit,
+) {
+    when (screen.state.panel) {
+        Panel.DETAILS -> DetailsPanel(app, screen.focus?.let(screen.rows::getOrNull), Modifier.fillMaxSize())
+        Panel.FILTER -> FilterPanel(screen.state, screen.counts, send, Modifier.fillMaxSize())
+        Panel.JOBS -> JobsPanel(jobs.lines, onJob, Modifier.fillMaxSize())
+    }
+}
