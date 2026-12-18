@@ -70,18 +70,20 @@ internal class ViewReducer(
     }
 
     /**
-     * The table's grammar applies in the table. The shoulders, Select and Start work in every area; the other buttons
-     * belong to whatever has focus there.
+     * The table's grammar applies in the table. The shoulders, Select and Start work in every area, and B in the
+     * panels goes back to the table; the other buttons belong to whatever has focus there.
      */
     private fun press(
         model: LibraryModel,
         button: PadButton,
     ): Pair<LibraryModel, ViewCommand?> {
         val result =
-            if (model.area == InputArea.TABLE || button in EVERYWHERE) {
-                PadInput.press(model.cursor, button, model.shown, model.letters)
-            } else {
-                PadResult(model.cursor, null)
+            when {
+                model.area == InputArea.TABLE || button in EVERYWHERE ->
+                    PadInput.press(model.cursor, button, model.shown, model.letters)
+                // B in the panels hands the keys back to the table.
+                model.area == InputArea.PANEL && button == PadButton.B -> PadResult(model.cursor, ViewCommand.TABLE)
+                else -> PadResult(model.cursor, null)
             }
         val moved = model.withCursor(result.cursor)
         return when (val command = result.command) {

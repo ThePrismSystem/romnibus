@@ -11,6 +11,7 @@ class HintsTest {
                 Hint(PadButton.LEFT, HintAction.LETTER),
                 Hint(PadButton.A, HintAction.SELECT),
                 Hint(PadButton.Y, HintAction.MARK_GROUP),
+                Hint(PadButton.X, HintAction.PANELS),
                 Hint(PadButton.SELECT, HintAction.ACTIONS),
                 Hint(PadButton.B, HintAction.BACK),
                 Hint(PadButton.START, HintAction.SCAN, primary = true),

@@ -9,6 +9,7 @@
     <string name="hint_letter">Letter</string>
     <string name="hint_select">Select</string>
     <string name="hint_mark_group">Mark group</string>
+    <string name="hint_panels">Panels</string>
     <string name="hint_actions">Actions</string>
     <string name="hint_back">Back</string>
     <string name="hint_clear">Clear</string>

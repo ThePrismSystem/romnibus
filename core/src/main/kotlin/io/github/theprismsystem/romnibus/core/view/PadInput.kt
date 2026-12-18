@@ -17,7 +17,21 @@ data class TableCursor(
 )
 
 /** What a button asks of the shell rather than of the table. */
-enum class ViewCommand { PREVIOUS_PLATFORM, NEXT_PLATFORM, PREVIOUS_PANEL, NEXT_PANEL, ACTIONS, PRIMARY, LEAVE }
+enum class ViewCommand {
+    PREVIOUS_PLATFORM,
+    NEXT_PLATFORM,
+    PREVIOUS_PANEL,
+    NEXT_PANEL,
+    ACTIONS,
+    PRIMARY,
+    LEAVE,
+
+    /** Gives the controller to the panels. */
+    PANELS,
+
+    /** Gives the controller back to the table. */
+    TABLE,
+}
 
 data class PadResult(
     val cursor: TableCursor,
@@ -34,11 +48,13 @@ object PadInput {
             PadButton.R2 to ViewCommand.NEXT_PANEL,
             PadButton.SELECT to ViewCommand.ACTIONS,
             PadButton.START to ViewCommand.PRIMARY,
+            PadButton.X to ViewCommand.PANELS,
         )
 
     /**
      * Up and Down move by a row and Left and Right by letter; A toggles the focused row and starts a range; Y marks
-     * or clears every row of the focused game; B clears the selection, else leaves. The other buttons give commands.
+     * or clears every row of the focused game; B clears the selection, else leaves; X gives the panels the keys. The
+     * other buttons give commands.
      */
     fun press(
         cursor: TableCursor,

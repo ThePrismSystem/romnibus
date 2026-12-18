@@ -208,11 +208,18 @@ class LibraryViewTest {
             val view = view()
             val commands = mutableListOf<ViewCommand>()
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { view.commands.collect { commands += it } }
-            view.sendAll(*press(PadButton.SELECT, PadButton.START, PadButton.B))
+            view.sendAll(*press(PadButton.SELECT, PadButton.START, PadButton.X, PadButton.B))
             view.sendAll(ViewInput.Area(InputArea.PANEL), *press(PadButton.B, PadButton.A, PadButton.SELECT))
             runCurrent()
             assertEquals(
-                listOf(ViewCommand.ACTIONS, ViewCommand.PRIMARY, ViewCommand.LEAVE, ViewCommand.ACTIONS),
+                listOf(
+                    ViewCommand.ACTIONS,
+                    ViewCommand.PRIMARY,
+                    ViewCommand.PANELS,
+                    ViewCommand.LEAVE,
+                    ViewCommand.TABLE,
+                    ViewCommand.ACTIONS,
+                ),
                 commands,
             )
             assertEquals(emptySet(), view.screen.value.state.selected)

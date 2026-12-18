@@ -31,6 +31,7 @@ import io.github.theprismsystem.romnibus.DeviceOnly
 import io.github.theprismsystem.romnibus.R
 import io.github.theprismsystem.romnibus.RomnibusApp
 import io.github.theprismsystem.romnibus.core.jobs.JobId
+import io.github.theprismsystem.romnibus.core.view.InputArea
 import io.github.theprismsystem.romnibus.core.view.JobLine
 import io.github.theprismsystem.romnibus.core.view.LibraryScreen
 import io.github.theprismsystem.romnibus.core.view.Panel
@@ -63,7 +64,8 @@ enum class PanelsStyle { FULL, SIDE, SHEET }
 
 /**
  * Details, Filter and Jobs under their tabs, with the running job's progress under a 2 dp rule. The panel screen adds
- * the hint bar; the column beside the table adds a Hide control; the sheet keeps only the tabs and the running job.
+ * the hint bar; the column beside the table adds a Hide control; the sheet keeps only the tabs and the running job
+ * until the panels have the keys.
  */
 @Composable
 fun Panels(
@@ -93,7 +95,8 @@ fun Panels(
                 PanelsStyle.FULL -> Unit
             }
         }
-        if (style != PanelsStyle.SHEET) {
+        // The sheet shows a panel only while the panels have the keys; the rest of the time the table needs the room.
+        if (style != PanelsStyle.SHEET || screen.area == InputArea.PANEL) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 val keyboard = screen.keyboard
                 when {
@@ -102,11 +105,13 @@ fun Panels(
                         KeyboardSheet(keyboard, docked = false, Modifier.fillMaxSize())
                     else -> Body(app, screen, jobs, send, onJob)
                 }
-                if (overlay is Overlay.Actions) {
+                // The menu opens on the screen with the keys; the table draws it while the table has them.
+                val here = style == PanelsStyle.SIDE || (style == PanelsStyle.FULL && screen.area != InputArea.TABLE)
+                if (overlay is Overlay.Actions && here) {
                     ActionsMenu(actions, overlay.focus, onAction, Modifier.fillMaxSize().background(colors.ground))
                 }
             }
-            jobs.current?.let { RunningJob(it) }
+            if (style != PanelsStyle.SHEET) jobs.current?.let { RunningJob(it) }
         }
         if (style == PanelsStyle.FULL) HintBar(hintsFor(overlay, screen), screen.state.buttons)
     }

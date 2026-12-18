@@ -259,7 +259,21 @@ class ComponentsTest {
         val back = compose.onNodeWithText("Back").getBoundsInRoot()
         assertTrue(scan.left > back.right, "$scan after $back")
         assertEquals((bar.right - BAR_PADDING.dp).value, scan.right.value, 1f)
-        compose.onNodeWithTag("bar").assertHeightIsEqualTo(HINT_BAR.dp).saveCapture("hint-bar")
+        compose.onNodeWithTag("bar").saveCapture("hint-bar")
+    }
+
+    @Test
+    fun aHintBarThatFitsIsOneLineHigh() {
+        compose.setContent {
+            RomnibusTheme(night = false) {
+                HintBar(
+                    Hints.of(InputArea.PANEL, hasSelection = false),
+                    ButtonLayout.XBOX,
+                    Modifier.width(PANEL_WIDTH.dp).testTag("bar"),
+                )
+            }
+        }
+        compose.onNodeWithTag("bar").assertHeightIsEqualTo(HINT_BAR.dp)
     }
 
     @Test

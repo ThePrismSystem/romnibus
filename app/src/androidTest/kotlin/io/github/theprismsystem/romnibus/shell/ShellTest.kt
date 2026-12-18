@@ -36,6 +36,7 @@ import io.github.theprismsystem.romnibus.core.jobs.JobId
 import io.github.theprismsystem.romnibus.core.jobs.JobState
 import io.github.theprismsystem.romnibus.core.library.LibraryRoot
 import io.github.theprismsystem.romnibus.core.library.LibraryScanner
+import io.github.theprismsystem.romnibus.core.view.InputArea
 import io.github.theprismsystem.romnibus.core.view.ScreenInfo
 import io.github.theprismsystem.romnibus.core.view.ScreenMode
 import io.github.theprismsystem.romnibus.core.view.ViewInput
@@ -106,6 +107,34 @@ class ShellTest {
     }
 
     @Test
+    fun aTableTheSystemMovesToTheSmallScreenGoesBack() {
+        // Opened on the small screen, the table starts itself again on the large one, so its intent names that display.
+        launchMain(small)
+        awaitPlaced(table = Display.DEFAULT_DISPLAY, panels = small)
+        val table = activities<MainActivity>().single()
+        // As the AYN menu does, Android moves the table's task to the small screen and starts the table again there.
+        shell("am display move-stack ${table.taskId} $small")
+        await("the table to start again") { activities<MainActivity>().none { it === table } }
+        awaitPlaced(table = Display.DEFAULT_DISPLAY, panels = small)
+        assertEquals(emptySet(), app.shell.unreachable.value)
+    }
+
+    @Test
+    fun theControllerMovesBetweenTheTableAndThePanels() {
+        launchMain(Display.DEFAULT_DISPLAY)
+        awaitPlaced(table = Display.DEFAULT_DISPLAY, panels = small)
+        val main = activities<MainActivity>().single()
+        val panel = activities<PanelActivity>().single()
+        awaitWindowFocus(main)
+        press(main, KeyEvent.KEYCODE_BUTTON_X)
+        await("the panels to have the keys") {
+            hasFocus(panel) && app.libraryView.screen.value.area == InputArea.PANEL
+        }
+        press(panel, KeyEvent.KEYCODE_BUTTON_B)
+        await("the table to have the keys") { hasFocus(main) && app.libraryView.screen.value.area == InputArea.TABLE }
+    }
+
+    @Test
     fun aPanelScreenStillClosingAsTheTableOpensIsReplacedOnceItCloses() {
         // The panel screen a closed table took with it can stop only after a new table has placed itself.
         app.shell.panelsOn.value = small
@@ -125,6 +154,19 @@ class ShellTest {
         app.libraryView.send(ViewInput.SwapScreens)
         awaitPlaced(table = small, panels = Display.DEFAULT_DISPLAY)
         assertEquals(emptySet(), app.shell.unreachable.value)
+    }
+
+    @Test
+    fun aSwapLeavesThePanelsInViewAndTheKeysWithTheTable() {
+        launchMain(Display.DEFAULT_DISPLAY)
+        awaitPlaced(table = Display.DEFAULT_DISPLAY, panels = small)
+        app.libraryView.send(ViewInput.SwapScreens)
+        awaitPlaced(table = small, panels = Display.DEFAULT_DISPLAY)
+        // Handing the keys back to the table mustn't bring the launcher up over the panels on the other display.
+        await("the panels in view and the keys with the table") {
+            activities<PanelActivity>(Stage.RESUMED).map(::displayOf) == listOf(Display.DEFAULT_DISPLAY) &&
+                activities<MainActivity>().singleOrNull()?.let(::hasFocus) == true
+        }
     }
 
     @Test
@@ -328,10 +370,13 @@ class ShellTest {
         launchMain(Display.DEFAULT_DISPLAY)
         awaitPlaced(table = Display.DEFAULT_DISPLAY, panels = small)
         val main = activities<MainActivity>().single()
+        awaitWindowFocus(main)
         press(main, KeyEvent.KEYCODE_BUTTON_SELECT)
         await("the actions menu to open") { app.shell.overlay.value is Overlay.Actions }
-        compose.onNodeWithTag("actions-menu").assertIsDisplayed()
-        capture("panels", "actions-menu")
+        // The menu opens on the screen with the keys, so it's found even when the other screen isn't really there.
+        compose.onNode(hasTag("actions-menu") and hasAnyAncestor(hasTag("library"))).assertIsDisplayed()
+        compose.onNode(hasTag("actions-menu") and hasAnyAncestor(hasTag("panels"))).assertDoesNotExist()
+        capture("library", "actions-menu")
         repeat(app.shell.actions().indexOf(MenuAction.ONE_SCREEN)) { press(main, KeyEvent.KEYCODE_DPAD_DOWN) }
         press(main, KeyEvent.KEYCODE_BUTTON_A)
         awaitPlaced(table = Display.DEFAULT_DISPLAY, panels = null)
@@ -449,6 +494,12 @@ class ShellTest {
     }
 
     private fun displayOf(activity: Activity) = ContextCompat.getDisplayOrDefault(activity).displayId
+
+    private fun hasFocus(activity: Activity): Boolean {
+        var focused = false
+        instrumentation.runOnMainSync { focused = activity.hasWindowFocus() }
+        return focused
+    }
 
     private fun await(
         what: String,

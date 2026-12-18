@@ -128,6 +128,9 @@ class PadInputTest {
     fun bWithNothingSelectedLeaves() = assertEquals(ViewCommand.LEAVE, PadInput.press(top, PadButton.B, rows).command)
 
     @Test
+    fun xGivesThePanelsTheKeys() = assertEquals(ViewCommand.PANELS, PadInput.press(top, PadButton.X, rows).command)
+
+    @Test
     fun shouldersAndMenusGiveCommands() {
         val commands =
             mapOf(
@@ -143,7 +146,6 @@ class PadInputTest {
             assertEquals(command, result.command, button.name)
             assertEquals(top, result.cursor)
         }
-        assertEquals(PadResult(top, null), PadInput.press(top, PadButton.X, rows))
     }
 
     @Test

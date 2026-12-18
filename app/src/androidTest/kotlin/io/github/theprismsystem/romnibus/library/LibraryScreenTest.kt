@@ -18,6 +18,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -47,6 +48,7 @@ import io.github.theprismsystem.romnibus.core.jobs.JobState
 import io.github.theprismsystem.romnibus.core.library.LibraryRoot
 import io.github.theprismsystem.romnibus.core.library.LibraryScanner
 import io.github.theprismsystem.romnibus.core.view.Column
+import io.github.theprismsystem.romnibus.core.view.InputArea
 import io.github.theprismsystem.romnibus.core.view.KeyboardGrid
 import io.github.theprismsystem.romnibus.core.view.LibraryRows
 import io.github.theprismsystem.romnibus.core.view.LibraryScreen
@@ -367,6 +369,44 @@ class LibraryScreenTest {
     }
 
     @Test
+    fun onOneScreenTheControllerWorksThePanelBesideTheTable() {
+        app.libraryView.send(ViewInput.SetScreens(ScreenMode.ONE))
+        val main = open(panels = null)
+        choosePanel(Panel.FILTER)
+        press(main, KeyEvent.KEYCODE_BUTTON_X)
+        await("the panel to have the keys") { screen().area == InputArea.PANEL }
+        val inPanel = isFocused() and hasAnyAncestor(hasTestTag("side-panel"))
+        compose.waitUntil(TIMEOUT_MILLIS) { compose.onAllNodes(inPanel).fetchSemanticsNodes().isNotEmpty() }
+        // The rows lie to the left; the D-pad stays in the panel while it has the keys.
+        repeat(LEFT_PRESSES) { press(main, KeyEvent.KEYCODE_DPAD_LEFT) }
+        compose.waitForIdle()
+        compose.onNode(inPanel).assertExists()
+        val focused = screen().state.focused
+        press(main, KeyEvent.KEYCODE_BUTTON_B)
+        await("the table to have the keys") { screen().area == InputArea.TABLE }
+        press(main, KeyEvent.KEYCODE_DPAD_DOWN)
+        await("the next row") { screen().state.focused != focused }
+    }
+
+    @Test
+    fun onOneScreenTheSheetOpensWhenThePanelsHaveTheKeys() {
+        shell("settings put system font_scale 2.0")
+        app.libraryView.send(ViewInput.SetScreens(ScreenMode.ONE))
+        val main = open(panels = null)
+        compose.onNodeWithTag("bottom-sheet").assertIsDisplayed()
+        compose.onNodeWithTag("details").assertDoesNotExist()
+        press(main, KeyEvent.KEYCODE_BUTTON_X)
+        val details = hasTestTag("details") and hasAnyAncestor(hasTestTag("bottom-sheet"))
+        compose.waitUntil(TIMEOUT_MILLIS) { compose.onAllNodes(details).fetchSemanticsNodes().isNotEmpty() }
+        capture("library", "bottom-sheet-open-font-scale-2.0")
+        // The open sheet still leaves the focused row whole above it.
+        val row = compose.onNodeWithTag("row-${screen().state.focused}").fetchSemanticsNode()
+        assertEquals(row.size.height.toFloat(), row.boundsInRoot.height, 1f)
+        press(main, KeyEvent.KEYCODE_BUTTON_B)
+        compose.waitUntil(TIMEOUT_MILLIS) { compose.onAllNodes(hasTestTag("details")).fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test
     fun aReopenedAppLooksTheSame() {
         val main = open()
         await("the first row in focus") { screen().state.focused == screen().rows[0].fileId }
@@ -504,6 +544,7 @@ class LibraryScreenTest {
         const val SCROLLED_TO = 5
         const val ROW_DP = 48f
         const val TIMEOUT_MILLIS = 30_000L
+        const val LEFT_PRESSES = 3
         const val POLL_MILLIS = 50L
         val LIVE = arrayOf(Stage.PRE_ON_CREATE, Stage.CREATED, Stage.STARTED, Stage.RESUMED, Stage.PAUSED)
     }

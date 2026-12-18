@@ -1,8 +1,6 @@
 package io.github.theprismsystem.romnibus
 
-import android.app.ActivityManager
 import android.os.Bundle
-import android.view.KeyEvent
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -12,7 +10,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import io.github.theprismsystem.romnibus.core.view.InputArea
-import io.github.theprismsystem.romnibus.core.view.PadButton
 import io.github.theprismsystem.romnibus.shell.Panels
 import io.github.theprismsystem.romnibus.shell.PanelsStyle
 import io.github.theprismsystem.romnibus.shell.Placement
@@ -26,6 +23,8 @@ import kotlinx.coroutines.launch
 @DeviceOnly
 class PanelActivity : ShellActivity() {
     override val area = InputArea.PANEL
+
+    override val panelKeys get() = true
 
     // Covered by another app, this screen still closes when the panels go elsewhere: the table's launch of the new one
     // would otherwise land in this task.
@@ -42,10 +41,7 @@ class PanelActivity : ShellActivity() {
         super.onTopResumedActivityChanged(isTopResumedActivity)
         if (!isTopResumedActivity || !app.shell.handBack) return
         app.shell.handBack = false
-        val table = app.shell.tableTask
-        getSystemService(
-            ActivityManager::class.java,
-        ).appTasks.firstOrNull { it.taskInfo?.taskId == table }?.moveToFront()
+        app.shell.keys.toTable()
     }
 
     override fun onStart() {
@@ -74,34 +70,6 @@ class PanelActivity : ShellActivity() {
         if (announce) app.shell.panelsClosed.tryEmit(Unit)
     }
 
-    // In the panels, the shoulders, Select, Start and B act on the view; A presses the focused control, and the
-    // D-pad moves between controls.
-    override fun pad(
-        event: KeyEvent,
-        button: PadButton,
-        down: Boolean,
-    ): Boolean =
-        when {
-            // The controller keyboard takes every button while it's open.
-            button in VIEW_KEYS || app.libraryView.screen.value.keyboard != null -> super.pad(event, button, down)
-            button == PadButton.A ->
-                toCompose(
-                    KeyEvent(
-                        event.downTime,
-                        event.eventTime,
-                        event.action,
-                        KeyEvent.KEYCODE_DPAD_CENTER,
-                        event.repeatCount,
-                        event.metaState,
-                        event.deviceId,
-                        event.scanCode,
-                        event.flags,
-                        event.source,
-                    ),
-                )
-            else -> toCompose(event)
-        }
-
     @Composable
     override fun Screen() {
         val screen by app.libraryView.screen.collectAsState()
@@ -119,18 +87,5 @@ class PanelActivity : ShellActivity() {
             onJob = { id, action -> app.shell.act(id, action, this) },
             modifier = Modifier.fillMaxSize().testTag("panels"),
         )
-    }
-
-    private companion object {
-        val VIEW_KEYS =
-            setOf(
-                PadButton.L1,
-                PadButton.R1,
-                PadButton.L2,
-                PadButton.R2,
-                PadButton.SELECT,
-                PadButton.START,
-                PadButton.B,
-            )
     }
 }
