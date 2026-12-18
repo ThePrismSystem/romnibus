@@ -28,7 +28,7 @@ class PanelActivity : ShellActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        lifecycleScope.launch { app.shell.tableClosed.collect { close() } }
+        lifecycleScope.launch { app.shell.tableClosed.collect { close(announce = true) } }
     }
 
     // Starting an activity gives its display the keys. The controller works the table, so once the table has opened
@@ -56,14 +56,17 @@ class PanelActivity : ShellActivity() {
     // Sent to another display, this screen closes and the table opens it there: a panel screen started while this one
     // lives would join this task, and go when it does.
     override fun place(placement: Placement) {
-        if (placement.roles.panels != displayId) close()
+        if (placement.roles.panels != displayId) close(announce = false)
     }
 
-    private fun close() {
+    // Closed with the table, this screen tells a table opened since to place itself again, as it may have read this
+    // display as taken. Closed by a change of placement it says nothing: the table places itself from the same change,
+    // and placing it from an older one would open panels where they no longer go.
+    private fun close(announce: Boolean) {
         if (isFinishing) return
         if (app.shell.panelsOn.value == displayId) app.shell.panelsOn.value = null
         finishAndRemoveTask()
-        app.shell.panelsClosed.tryEmit(Unit)
+        if (announce) app.shell.panelsClosed.tryEmit(Unit)
     }
 
     // In the panels, the shoulders, Select, Start and B act on the view; A presses the focused control, and the

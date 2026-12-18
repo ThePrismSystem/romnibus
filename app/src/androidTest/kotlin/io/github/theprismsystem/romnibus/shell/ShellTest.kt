@@ -84,6 +84,7 @@ class ShellTest {
         await("every activity to close") { activities<Activity>().isEmpty() }
         app.shell.close()
         resetView()
+        app.shell.unreachable.value = emptySet()
         app.screens = DisplayScreens(app)
         app.resumeAsked = true
         root?.let { DemoLibrary.clear(app, it) }
@@ -122,6 +123,7 @@ class ShellTest {
         awaitPlaced(table = Display.DEFAULT_DISPLAY, panels = small)
         app.libraryView.send(ViewInput.SwapScreens)
         awaitPlaced(table = small, panels = Display.DEFAULT_DISPLAY)
+        assertEquals(emptySet(), app.shell.unreachable.value)
     }
 
     @Test

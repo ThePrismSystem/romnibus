@@ -57,8 +57,8 @@ class Shell(
     val unreachable = MutableStateFlow<Set<Int>>(emptySet())
 
     /**
-     * Fires when the panel screen closes, after it has cleared [panelsOn], so a table that placed itself while the old
-     * panel screen was still closing opens a new one.
+     * Fires when the panel screen closes with the table, after it has cleared [panelsOn], so a table that placed itself
+     * while the old panel screen was still closing opens a new one.
      */
     val panelsClosed = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
