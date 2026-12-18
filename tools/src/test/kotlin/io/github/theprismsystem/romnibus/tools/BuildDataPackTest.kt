@@ -19,17 +19,23 @@ class BuildDataPackTest {
 
     private fun run(vararg args: String) = runBuild(arrayOf(*args), PrintStream(stdout), PrintStream(stderr))
 
-    private fun build(libretro: File) =
-        run(
-            "--libretro",
-            libretro.path,
-            "--commit",
-            "abc",
-            "--version",
-            "2026.12.21",
-            "--out",
-            File(tmp.root, "out").path,
-        )
+    private fun build(
+        libretro: File,
+        retool: File = tmp.newFolder(),
+    ) = run(
+        "--libretro",
+        libretro.path,
+        "--retool",
+        retool.path,
+        "--commit",
+        "abc",
+        "--retool-commit",
+        "def",
+        "--version",
+        "2026.12.21",
+        "--out",
+        File(tmp.root, "out").path,
+    )
 
     @Test
     fun aPackMissingADatFails() {
@@ -56,8 +62,21 @@ class BuildDataPackTest {
         for (path in ARCADE_PATHS) {
             File(libretro, path).apply { parentFile.mkdirs() }.writeText(ARCADE_XML)
         }
-        assertEquals(0, build(libretro), stdout.toString())
+        val retool = tmp.newFolder("retool")
+        Platforms.all.values.mapNotNull { it.retool }.distinct().forEach { name ->
+            File(retool, "metadata/$name (No-Intro).json").apply { parentFile.mkdirs() }.writeText("{}")
+        }
+        File(retool, "config").mkdirs()
+        File(retool, "config/internal-config.json").writeText("{}")
+        File(retool, "LICENSE").writeText("BSD 3-Clause License")
+        assertEquals(0, build(libretro, retool), stdout.toString())
         assertEquals("Missing:", stdout.toString().trim())
+    }
+
+    @Test
+    fun theRetoolFlagsAreRequired() {
+        assertEquals(2, run("--libretro", "a", "--commit", "b", "--version", "c", "--out", "d"))
+        assertTrue(stderr.toString().startsWith("Usage:"), stderr.toString())
     }
 
     @Test

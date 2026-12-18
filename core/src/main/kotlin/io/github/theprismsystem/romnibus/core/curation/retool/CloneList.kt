@@ -18,6 +18,8 @@ data class CloneMatch(
  * variant's group; compilations are games of their own, so they're left out.
  */
 class CloneList private constructor(
+    /** How many variants (games) the list has. */
+    val variants: Int,
     private val full: Lookup,
     private val regionFree: Map<String, Entry>,
     private val short: Lookup,
@@ -60,7 +62,8 @@ class CloneList private constructor(
                 val regionFree = mutableMapOf<String, Entry>()
                 val short = Lookup()
                 val regexes = mutableListOf<Pair<Regex, Entry>>()
-                root.jsonObject.array("variants").forEach { element ->
+                val variants = root.jsonObject.array("variants")
+                variants.forEach { element ->
                     val variant = element.jsonObject
                     val group = requireNotNull(variant.text("group")) { "A variant has no group" }
                     (variant.array("titles") + variant.array("supersets")).forEach { term ->
@@ -76,7 +79,7 @@ class CloneList private constructor(
                         }
                     }
                 }
-                CloneList(full, regionFree, short, regexes)
+                CloneList(variants.size, full, regionFree, short, regexes)
             }
     }
 }

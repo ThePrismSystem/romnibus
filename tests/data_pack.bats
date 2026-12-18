@@ -80,7 +80,7 @@ release() {
 @test "release takes the date tag when it's free and never marks it latest" {
   manifest 2026.12.21 a >"$OUT/manifest.json"
   touch "$OUT/a.dat.xz"
-  run "$SCRIPT" release "$OUT" cfa9937
+  run "$SCRIPT" release "$OUT" cfa9937 6a8adb9
   [ "$status" -eq 0 ]
   grep -q '^release create data-2026.12.21 --latest=false --title Data pack 2026.12.21 ' "$GH_LOG"
   grep -q "$OUT/a.dat.xz" "$GH_LOG"
@@ -90,7 +90,7 @@ release() {
 @test "release adds a counter when the tag is taken" {
   TAKEN="data-2026.12.21"
   manifest 2026.12.21 a >"$OUT/manifest.json"
-  run "$SCRIPT" release "$OUT" cfa9937
+  run "$SCRIPT" release "$OUT" cfa9937 6a8adb9
   [ "$status" -eq 0 ]
   grep -q '^release create data-2026.12.21.2 ' "$GH_LOG"
 }
@@ -98,18 +98,27 @@ release() {
 @test "release counts past every taken tag" {
   TAKEN="data-2026.12.21 data-2026.12.21.2"
   manifest 2026.12.21 a >"$OUT/manifest.json"
-  run "$SCRIPT" release "$OUT" cfa9937
+  run "$SCRIPT" release "$OUT" cfa9937 6a8adb9
   [ "$status" -eq 0 ]
   grep -q '^release create data-2026.12.21.3 ' "$GH_LOG"
 }
 
 @test "release notes credit libretro-database and its license" {
   manifest 2026.12.21 a >"$OUT/manifest.json"
-  run "$SCRIPT" release "$OUT" cfa993720857619c41e117863462e857fa3db9a9
+  run "$SCRIPT" release "$OUT" cfa993720857619c41e117863462e857fa3db9a9 6a8adb9aaa1fdb64a42e8a77f3c869265b47c004
   [ "$status" -eq 0 ]
   grep -q 'libretro-database' "$GH_LOG"
   grep -q 'CC BY-SA 4.0' "$GH_LOG"
   grep -q 'cfa993720857619c41e117863462e857fa3db9a9' "$GH_LOG"
+}
+
+@test "release notes credit retool-clonelists-metadata and its license" {
+  manifest 2026.12.21 a >"$OUT/manifest.json"
+  run "$SCRIPT" release "$OUT" cfa993720857619c41e117863462e857fa3db9a9 6a8adb9aaa1fdb64a42e8a77f3c869265b47c004
+  [ "$status" -eq 0 ]
+  grep -q 'retool-clonelists-metadata' "$GH_LOG"
+  grep -q 'BSD-3-Clause' "$GH_LOG"
+  grep -q '6a8adb9aaa1fdb64a42e8a77f3c869265b47c004' "$GH_LOG"
 }
 
 @test "fetch clones only the DAT folders and prints the commit" {
@@ -120,6 +129,20 @@ release() {
   grep -q 'sparse-checkout set metadat/no-intro metadat/redump metadat/mame metadat/fbneo-split' "$GIT_LOG"
 }
 
+@test "fetch-retool clones Retool's data folders and prints the commit" {
+  RETOOL_URL="$BATS_TEST_TMPDIR/retool.git" run "$SCRIPT" fetch-retool "$BATS_TEST_TMPDIR/retool"
+  [ "$status" -eq 0 ]
+  [ "$output" = "cfa993720857619c41e117863462e857fa3db9a9" ]
+  grep -q -- "--depth 1 --filter=blob:none --sparse $BATS_TEST_TMPDIR/retool.git" "$GIT_LOG"
+  grep -q 'sparse-checkout set clonelists metadata config' "$GIT_LOG"
+}
+
+@test "fetch-retool clones unexpectedpanda's repository by default" {
+  run "$SCRIPT" fetch-retool "$BATS_TEST_TMPDIR/retool"
+  [ "$status" -eq 0 ]
+  grep -q 'https://github.com/unexpectedpanda/retool-clonelists-metadata.git' "$GIT_LOG"
+}
+
 @test "an unknown step prints usage and exits 2" {
   run "$SCRIPT" nonsense
   [ "$status" -eq 2 ]
@@ -127,7 +150,7 @@ release() {
 }
 
 @test "a step without its arguments prints usage and exits 2" {
-  run "$SCRIPT" release "$OUT"
+  run "$SCRIPT" release "$OUT" cfa9937
   [ "$status" -eq 2 ]
   [[ "$output" == *"Usage:"* ]]
 }

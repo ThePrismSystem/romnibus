@@ -24,6 +24,11 @@ class RetoolMetadataTest {
     }
 
     @Test
+    fun entriesCountEveryName() {
+        assertEquals(4, metadata.entries)
+    }
+
+    @Test
     fun anEntryWithoutLanguagesIsAbsent() {
         assertNull(metadata.languages("Nameless (Japan)"))
         assertNull(metadata.languages("Empty (Japan)"))

@@ -1,7 +1,8 @@
 name: data-pack
 
-# Every Monday, builds a data pack from libretro-database and publishes it as a
-# data-YYYY.MM.DD release when its DATs changed. A manual run only builds,
+# Every Monday, builds a data pack from libretro-database and Retool's
+# retool-clonelists-metadata and publishes it as a data-YYYY.MM.DD release when
+# its files changed. A manual run only builds,
 # unless publish is set. Packs are never marked latest, so the latest release
 # stays the app's.
 on:
@@ -28,6 +29,7 @@ jobs:
       contents: read
     outputs:
       commit: ${{ steps.fetch.outputs.commit }}
+      retool: ${{ steps.fetch-retool.outputs.commit }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -45,12 +47,18 @@ jobs:
         run: |
           commit="$(scripts/data-pack.sh fetch "$RUNNER_TEMP/libretro")"
           echo "commit=$commit" >>"$GITHUB_OUTPUT"
+      - name: Fetch retool-clonelists-metadata
+        id: fetch-retool
+        run: |
+          commit="$(scripts/data-pack.sh fetch-retool "$RUNNER_TEMP/retool")"
+          echo "commit=$commit" >>"$GITHUB_OUTPUT"
       - name: Build the pack
         env:
           COMMIT: ${{ steps.fetch.outputs.commit }}
+          RETOOL_COMMIT: ${{ steps.fetch-retool.outputs.commit }}
         run: |
           version="$(date -u +%Y.%m.%d)"
-          ./gradlew :tools:run --args="--libretro $RUNNER_TEMP/libretro --commit $COMMIT --version $version --out $GITHUB_WORKSPACE/pack"
+          ./gradlew :tools:run --args="--libretro $RUNNER_TEMP/libretro --retool $RUNNER_TEMP/retool --commit $COMMIT --retool-commit $RETOOL_COMMIT --version $version --out $GITHUB_WORKSPACE/pack"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: data-pack
@@ -72,16 +80,17 @@ jobs:
         with:
           name: data-pack
           path: pack
-      - name: Publish when the DATs changed
+      - name: Publish when the files changed
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           COMMIT: ${{ needs.build.outputs.commit }}
+          RETOOL_COMMIT: ${{ needs.build.outputs.retool }}
         run: |
           status=0
           scripts/data-pack.sh changed pack || status=$?
           case "$status" in
-            0) scripts/data-pack.sh release pack "$COMMIT" ;;
+            0) scripts/data-pack.sh release pack "$COMMIT" "$RETOOL_COMMIT" ;;
             1) echo "Nothing to publish." ;;
             *) exit "$status" ;;
           esac
