@@ -116,6 +116,9 @@ class OverlaysTest {
         )
         assertEquals(listOf(Hint(PadButton.B, HintAction.CLOSE)), hintsFor(Overlay.Pack(PackState.UpToDate), screen))
         assertEquals(listOf(Hint(PadButton.B, HintAction.CLOSE)), hintsFor(Overlay.Pack(PackState.Checking), screen))
+        val failed = Overlay.Pack(PackState.Failed("offline"))
+        assertEquals(listOf(Hint(PadButton.B, HintAction.CLOSE)), hintsFor(failed, screen))
+        assertEquals(0, failed.focus)
     }
 
     @Test

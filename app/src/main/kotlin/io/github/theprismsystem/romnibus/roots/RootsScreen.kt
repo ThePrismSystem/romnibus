@@ -212,14 +212,4 @@ private fun lineText(
 
 @Composable
 private fun noteText(note: RootNote): String =
-    when (note) {
-        is RootNote.Added -> stringResource(R.string.note_added, note.path)
-        is RootNote.Removed -> stringResource(R.string.note_removed, note.path)
-        is RootNote.Overlaps ->
-            stringResource(
-                if (note.inside) R.string.note_inside else R.string.note_holds,
-                note.path,
-            )
-        RootNote.NotKept -> stringResource(R.string.note_not_kept)
-        RootNote.Scanning -> stringResource(R.string.note_scanning)
-    }
+    note.phrase.let { phrase -> phrase.arg?.let { stringResource(phrase.id, it) } ?: stringResource(phrase.id) }

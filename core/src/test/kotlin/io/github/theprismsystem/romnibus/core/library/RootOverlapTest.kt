@@ -101,5 +101,12 @@ class RootOverlapTest {
         val other = Ref("content://com.example.documents/tree/primary%3ARoms")
         assertFalse(RootOverlap.same(other, Ref("/storage/emulated/0/Roms")))
         assertEquals("/Roms", RootOverlap.path(picked))
+        assertFalse(RootOverlap.same(Ref("content://com.android.externalstorage.documents/tree/Roms"), Ref("/Roms")))
+        assertFalse(
+            RootOverlap.holds(
+                Ref("content://com.example.documents/tree/a%3A"),
+                Ref("content://com.example.documents/tree/b%3ARoms"),
+            ),
+        )
     }
 }

@@ -1,5 +1,6 @@
 package io.github.theprismsystem.romnibus.roots
 
+import io.github.theprismsystem.romnibus.R
 import io.github.theprismsystem.romnibus.core.library.LibraryRoot
 import io.github.theprismsystem.romnibus.core.storage.Ref
 import kotlin.test.Test
@@ -66,5 +67,15 @@ class RootsPagesTest {
         assertEquals(2, page.indexOf(RootLine.Scan))
         assertEquals(3, page.indexOf(RootLine.DataPack))
         assertEquals(0, page.indexOf(RootLine.Browse))
+    }
+
+    @Test
+    fun eachNoteReadsAsItsOwnSentence() {
+        assertEquals(Phrase(R.string.note_added, "/Roms"), RootNote.Added("/Roms").phrase)
+        assertEquals(Phrase(R.string.note_removed, "/Roms"), RootNote.Removed("/Roms").phrase)
+        assertEquals(Phrase(R.string.note_inside, "/Roms"), RootNote.Overlaps("/Roms", inside = true).phrase)
+        assertEquals(Phrase(R.string.note_holds, "/Roms"), RootNote.Overlaps("/Roms", inside = false).phrase)
+        assertEquals(Phrase(R.string.note_not_kept), RootNote.NotKept.phrase)
+        assertEquals(Phrase(R.string.note_scanning), RootNote.Scanning.phrase)
     }
 }

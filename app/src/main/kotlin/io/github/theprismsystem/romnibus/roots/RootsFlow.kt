@@ -21,6 +21,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** What the roots screen needs an activity to open. */
+@DeviceOnly
 enum class RootRequest { PICK, SETTINGS }
 
 /**

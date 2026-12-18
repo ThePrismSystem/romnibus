@@ -1,5 +1,7 @@
 package io.github.theprismsystem.romnibus.roots
 
+import androidx.annotation.StringRes
+import io.github.theprismsystem.romnibus.R
 import io.github.theprismsystem.romnibus.core.library.LibraryRoot
 
 /** A folder the browser lists: a storage volume at the top, or a folder on one. */
@@ -35,6 +37,23 @@ sealed interface RootNote {
 
     data object Scanning : RootNote
 }
+
+/** A string resource [id] and the value it's filled with, if it takes one. */
+data class Phrase(
+    @param:StringRes val id: Int,
+    val arg: String? = null,
+)
+
+/** What the note says above the roots. */
+val RootNote.phrase: Phrase
+    get() =
+        when (this) {
+            is RootNote.Added -> Phrase(R.string.note_added, path)
+            is RootNote.Removed -> Phrase(R.string.note_removed, path)
+            is RootNote.Overlaps -> Phrase(if (inside) R.string.note_inside else R.string.note_holds, path)
+            RootNote.NotKept -> Phrase(R.string.note_not_kept)
+            RootNote.Scanning -> Phrase(R.string.note_scanning)
+        }
 
 /** A line of the roots screen, which A acts on. */
 sealed interface RootLine {
