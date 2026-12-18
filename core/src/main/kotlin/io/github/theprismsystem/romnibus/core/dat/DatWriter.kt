@@ -176,6 +176,7 @@ internal class DatWriter(
                 year = game.year,
                 manufacturer = game.manufacturer,
                 region = game.region,
+                category = game.category,
             )
             val gameId = queries.lastInsertRowId().executeAsOne()
             for (rom in game.roms) {

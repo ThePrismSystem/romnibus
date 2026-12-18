@@ -58,6 +58,30 @@ class DatParserTest {
     }
 
     @Test
+    fun logiqxCategoryIsRead() {
+        val dat =
+            parseText(
+                """<?xml version="1.0"?><datafile><header><name>N</name></header>
+                <game name="Game (USA) (Demo)"><category>Demos</category><rom name="a" size="1" crc="00000001"/></game>
+                <game name="Other (USA)"><rom name="b" size="1" crc="00000002"/></game></datafile>""",
+            )
+        assertEquals("Demos", dat.game("Game (USA) (Demo)").category)
+        assertNull(dat.game("Other (USA)").category)
+    }
+
+    @Test
+    fun clrMameProCategoryIsRead() {
+        val dat =
+            parseText(
+                "clrmamepro (\n\tname \"N\"\n)\n\ngame (\n\tname \"Game (USA)\"\n\tcategory \"Applications\"\n" +
+                    "\trom ( name \"a\" size 1 crc 00000001 )\n)\n",
+            )
+        val game = dat.game("Game (USA)")
+        assertEquals("Applications", game.category)
+        assertNull(game.fields["category"])
+    }
+
+    @Test
     fun clrMameProKeepsArbitraryFields() {
         val g = parse("franchise_small.dat").games[0]
         assertEquals("ActRaiser", g.fields["franchise"])

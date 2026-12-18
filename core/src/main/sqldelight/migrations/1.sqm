@@ -25,7 +25,8 @@ CREATE TABLE dat_game (
   is_device INTEGER NOT NULL,
   year TEXT,
   manufacturer TEXT,
-  region TEXT
+  region TEXT,
+  category TEXT
 );
 
 CREATE INDEX dat_game_by_name ON dat_game(dat_id, name COLLATE NOCASE);

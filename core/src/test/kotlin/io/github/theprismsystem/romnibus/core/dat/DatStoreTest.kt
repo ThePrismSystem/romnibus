@@ -300,6 +300,19 @@ class DatStoreTest {
     }
 
     @Test
+    fun theCategoryIsStored() {
+        val xml =
+            """<?xml version="1.0"?><datafile><header><name>Official</name></header>
+            <game name="Game (USA) (Demo)"><category>Demos</category><rom name="a" size="1" crc="00000001"/></game>
+            <game name="Other (USA)"><rom name="b" size="1" crc="00000002"/></game></datafile>"""
+        importText(xml)
+        val demo = checkNotNull(store.gameByName("Official", "Game (USA) (Demo)"))
+        assertEquals("Demos", demo.category)
+        assertEquals("Demos", store.game(demo.id).category)
+        assertNull(store.gameByName("Official", "Other (USA)")?.category)
+    }
+
+    @Test
     fun aReplacedDatLeavesNoRows() {
         importText(clrMamePro("1", "Old Game" to "00000001", "Older Game" to "00000003"))
         importText(clrMamePro("2", "New Game" to "00000002"))

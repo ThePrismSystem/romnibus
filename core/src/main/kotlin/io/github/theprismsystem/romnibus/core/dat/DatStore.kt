@@ -34,6 +34,7 @@ data class DatGameRow(
     val isBios: Boolean,
     val year: String?,
     val manufacturer: String?,
+    val category: String?,
 )
 
 data class RomHit(

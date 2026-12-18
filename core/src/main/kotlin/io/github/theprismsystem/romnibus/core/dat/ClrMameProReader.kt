@@ -146,7 +146,7 @@ private fun game(
     block: Block,
     isBios: Boolean,
 ): DatGame {
-    val known = setOf("name", "description", "cloneof", "romof", "year", "manufacturer", "region")
+    val known = setOf("name", "description", "cloneof", "romof", "year", "manufacturer", "region", "category")
     return DatGame(
         name = block.get("name").orEmpty(),
         description = block.get("description"),
@@ -156,6 +156,7 @@ private fun game(
         year = block.get("year"),
         manufacturer = block.get("manufacturer"),
         region = block.get("region"),
+        category = block.get("category"),
         fields = block.pairs.filter { it.first !in known }.toMap(),
         roms = block.children.filter { it.first == "rom" }.map { rom(it.second) },
     )

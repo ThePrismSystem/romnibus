@@ -94,6 +94,7 @@ internal object LogiqxReader {
                 qName == "description" -> game = current.copy(description = value)
                 qName == "year" -> game = current.copy(year = value)
                 qName == "manufacturer" -> game = current.copy(manufacturer = value)
+                qName == "category" -> game = current.copy(category = value)
                 qName == "game" || qName == "machine" -> {
                     sink.game(current.copy(roms = roms.toList()))
                     game = null

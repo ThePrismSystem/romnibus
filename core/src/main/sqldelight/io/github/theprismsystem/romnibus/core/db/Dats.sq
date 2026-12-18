@@ -31,7 +31,8 @@ CREATE TABLE dat_game (
   is_device INTEGER AS Boolean NOT NULL,
   year TEXT,
   manufacturer TEXT,
-  region TEXT
+  region TEXT,
+  category TEXT
 );
 
 CREATE INDEX dat_game_by_name ON dat_game(dat_id, name COLLATE NOCASE);
@@ -104,8 +105,9 @@ changes:
 SELECT changes();
 
 insertGame:
-INSERT INTO dat_game(dat_id, name, title_key, description, cloneof, romof, is_bios, is_device, year, manufacturer, region)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT INTO dat_game(dat_id, name, title_key, description, cloneof, romof, is_bios, is_device, year, manufacturer, region,
+  category)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 insertRom:
 INSERT INTO dat_rom(game_id, name, size, crc32, md5, sha1, merge) VALUES (?, ?, ?, ?, ?, ?, ?);
@@ -146,13 +148,13 @@ WHERE dat.name = ? AND dat.state = 'ACTIVE' AND dat_game.title_key = ? ORDER BY 
 -- COLLATE NOCASE on the comparison, so dat_game_by_name serves it.
 gameByName:
 SELECT dat_game.id, dat_game.name, dat_game.description, dat_game.cloneof, dat_game.romof, dat_game.is_bios,
-  dat_game.year, dat_game.manufacturer
+  dat_game.year, dat_game.manufacturer, dat_game.category
 FROM dat_game
 WHERE dat_game.dat_id = (SELECT id FROM dat WHERE dat.name = :datName AND dat.state = 'ACTIVE') AND dat_game.name = :name COLLATE NOCASE
 ORDER BY dat_game.id LIMIT 1;
 
 gameById:
-SELECT id, name, description, cloneof, romof, is_bios, year, manufacturer FROM dat_game WHERE id = ?;
+SELECT id, name, description, cloneof, romof, is_bios, year, manufacturer, category FROM dat_game WHERE id = ?;
 
 -- Only ROMs a game lists as its own: a merged ROM comes from a parent or BIOS.
 gamesWithRom:
