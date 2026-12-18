@@ -137,3 +137,8 @@ CREATE TABLE curation_file (
   installed_at INTEGER NOT NULL,
   PRIMARY KEY (kind, name)
 );
+
+CREATE TABLE curation_profile (
+  id INTEGER NOT NULL PRIMARY KEY CHECK (id = 0),
+  json TEXT NOT NULL
+);
