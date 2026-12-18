@@ -10,7 +10,22 @@ private val TOKEN = Regex("""[(\[]([^)\]]*)[)\]]""")
 private val LEADING_TOKENS = Regex("""^\s*(?:[(\[][^)\]]*[)\]]\s*)+""")
 private val SCENE = Regex("""(?:([a-z0-9]{1,4})-)?([a-z0-9_]+?)(?:_v(\d+))?""")
 private val REV = Regex("""rev ([0-9a-z.]+)""", RegexOption.IGNORE_CASE)
-private val VER = Regex("""v(\d+(?:\.\d+)*)""", RegexOption.IGNORE_CASE)
+private val VER = Regex("""(?:v|version )(\d+(?:\.\d+)*)""", RegexOption.IGNORE_CASE)
+private val BUILD = Regex("""build (\d+(?:\.\d+)*)""", RegexOption.IGNORE_CASE)
+private val RING_CODE = Regex("""RE(\d+)""")
+private const val YEAR = """((?:19|20)\d\d)"""
+private const val MONTH = """(0[1-9]|1[0-2])"""
+private const val DAY = """(0[1-9]|[12]\d|3[01])"""
+private val DATE = Regex("""$YEAR-$MONTH(?:-$DAY)?|$YEAR$MONTH$DAY""")
+
+/** The date TOSEC puts first after the title, such as `(1999)` or `(19xx)`: only TOSEC names have a title version. */
+private val TOSEC_DATE = Regex("""\((?:19|20)[0-9x]{2}(?:-[0-9x]{2}(?:-[0-9x]{2})?)?\)""")
+private val GOODTOOLS_VERSION = Regex("""V\d+(?:\.\d+)*""")
+private val ALT = Regex("""Alt(?: \d+)?""")
+private val TOSEC_VERSION = Regex("""^(.*\S)\s+v(\d+(?:\.\d+)+)$""")
+private const val DISC_NUMBER = """([0-9]+|[A-H]|VIII|VII|VI|IV|V|I{1,3})"""
+private val DISC = Regex("""(?:Disc|Disk|Disco|Disque|Dysk|CD) $DISC_NUMBER(?: of $DISC_NUMBER)?""")
+private val ROMAN = listOf("I", "II", "III", "IV", "V", "VI", "VII", "VIII")
 private val REVISION_PART = Regex("[0-9]+|[A-Za-z]")
 private val NDS_NUMBER = Regex("""\d{4}""")
 private val LANGUAGE = Regex("[A-Z][a-z](-[A-Za-z]+)?")
@@ -65,6 +80,27 @@ private val NO_INTRO_REGIONS: Map<String, Region> =
             "Croatia",
             "South Africa",
             "Unknown",
+            "Singapore",
+            "Thailand",
+            "Peru",
+            "Ukraine",
+            "Estonia",
+            "Latvia",
+            "Lithuania",
+            "Iceland",
+            "Hungary",
+            "Czech",
+            "Macedonia",
+            "Israel",
+            "Slovakia",
+            "Turkey",
+            "Slovenia",
+            "United Arab Emirates",
+            "Bulgaria",
+            "Romania",
+            "Albania",
+            "Serbia",
+            "Indonesia",
         ).associateWith { Region(it) }
 
 private val GOODTOOLS_WORDS =
@@ -158,6 +194,7 @@ fun parseName(fileName: String): ParsedName {
     val start = LEADING_TOKENS.find(stem)?.range?.let { it.last + 1 } ?: 0
     val cut = stem.indexOfAny(charArrayOf('(', '['), start).let { if (it < 0) stem.length else it }
     val name = NameBuilder(stem.substring(start, cut).trim())
+    if (TOSEC_DATE.find(stem, cut)?.range?.first == cut) name.tosecVersion()
     val tokens = TOKEN.findAll(stem.substring(0, start)).toList() + TOKEN.findAll(stem, cut).toList()
     for (token in tokens) {
         val inner = token.groupValues[1].trim()
@@ -184,7 +221,7 @@ private fun parseScene(stem: String): ParsedName? =
         ?.let {
             ParsedName(
                 title = it.groupValues[2].replace('_', ' '),
-                switchVersion = it.groups[3]?.value?.toLongOrNull(),
+                titleVersion = it.groups[3]?.value?.toLongOrNull(),
             )
         }
 
@@ -213,17 +250,23 @@ private fun revisionKey(text: String): List<Int> =
             if (first.isLetter()) first.lowercaseChar() - 'a' + 1 else part.value.toIntOrNull() ?: 0
         }.toList()
 
+/** A disc number written as digits, a letter A to H or a Roman numeral I to VIII. */
+private fun discNumber(text: String): Int =
+    text.toIntOrNull() ?: ROMAN.indexOf(text).takeIf { it >= 0 }?.plus(1) ?: (text.single() - 'A' + 1)
+
 private class NameBuilder(
-    private val title: String,
+    private var title: String,
 ) {
     private val regions = mutableListOf<Region>()
     private val languages = mutableListOf<String>()
-    private var revision: List<Int>? = null
-    private var revisionLabel: String? = null
+    private val revisions = mutableListOf<List<Int>>()
+    private val revisionLabels = mutableListOf<String>()
+    private var disc: Int? = null
+    private var discCount: Int? = null
     private var flags = DumpFlags()
     private var translation: String? = null
-    private var switchTitleId: String? = null
-    private var switchVersion: Long? = null
+    private var titleId: String? = null
+    private var titleVersion: Long? = null
     private val extraTags = mutableListOf<String>()
     private var noIntro = false
     private var goodTools = false
@@ -247,19 +290,48 @@ private class NameBuilder(
         }
     }
 
+    /** A TOSEC version that ends the title, such as `F1 World Grand Prix v1.011`, is a revision. */
+    fun tosecVersion() {
+        val version = TOSEC_VERSION.matchEntire(title) ?: return
+        title = version.groupValues[1]
+        revision(revisionKey(version.groupValues[2]), "v${version.groupValues[2]}")
+    }
+
+    private fun revision(
+        key: List<Int>,
+        label: String,
+    ) {
+        revisions += key
+        revisionLabels += label
+    }
+
     private fun revisionOrFlag(tag: String) {
         val rev = REV.matchEntire(tag)
-        val ver = VER.matchEntire(tag)
+        val ver = VER.matchEntire(tag) ?: BUILD.matchEntire(tag) ?: RING_CODE.matchEntire(tag)
+        val date = DATE.matchEntire(tag)
+        val discTag = DISC.matchEntire(tag)
         when {
-            rev != null -> {
-                revision = revisionKey(rev.groupValues[1])
-                revisionLabel = tag
-            }
+            rev != null -> revision(revisionKey(rev.groupValues[1]), tag)
             ver != null -> {
-                revision = revisionKey(ver.groupValues[1])
-                revisionLabel = "v${ver.groupValues[1]}"
-                goodTools = goodTools || tag.startsWith('V')
+                revision(
+                    revisionKey(ver.groupValues[1]),
+                    if (tag.startsWith('v', ignoreCase = true)) "v${ver.groupValues[1]}" else tag,
+                )
+                goodTools = goodTools || GOODTOOLS_VERSION.matches(tag)
             }
+            date != null ->
+                revision(
+                    date.groupValues
+                        .drop(1)
+                        .filter { it.isNotEmpty() }
+                        .map { it.toInt() },
+                    tag,
+                )
+            discTag != null -> {
+                disc = discNumber(discTag.groupValues[1])
+                discCount = discTag.groups[2]?.value?.let(::discNumber)
+            }
+            ALT.matches(tag) -> flags = flags.copy(alternate = true)
             else -> parenFlag(tag)
         }
     }
@@ -293,8 +365,8 @@ private class NameBuilder(
                 flags = BRACKET_FLAGS.getValue(flagTag.groupValues[1])(flags)
                 goodTools = true
             }
-            TITLE_ID.matches(tag) -> switchTitleId = tag.uppercase()
-            versionTag != null -> switchVersion = versionTag.groupValues[1].toLongOrNull()
+            TITLE_ID.matches(tag) -> titleId = tag.uppercase()
+            versionTag != null -> titleVersion = versionTag.groupValues[1].toLongOrNull()
             else -> extraTags += tag
         }
     }
@@ -304,8 +376,10 @@ private class NameBuilder(
             title = title,
             regions = regions.toList(),
             languages = languages.toList(),
-            revision = revision,
-            revisionLabel = revisionLabel,
+            revision = Revision(revisions.toList()),
+            revisionLabel = revisionLabels.joinToString(" ").ifEmpty { null },
+            disc = disc,
+            discCount = discCount,
             flags = flags,
             style =
                 when {
@@ -316,8 +390,8 @@ private class NameBuilder(
                 },
             translation = translation,
             isHack = HACK.containsMatchIn(title),
-            switchTitleId = switchTitleId,
-            switchVersion = switchVersion,
+            titleId = titleId,
+            titleVersion = titleVersion,
             extraTags = extraTags.toList(),
         )
 }

@@ -25,15 +25,19 @@ data class ParsedName(
     val regions: List<Region> = emptyList(),
     /** Language codes from explicit tags only, such as "En" or "Fr". */
     val languages: List<String> = emptyList(),
-    /** A comparable revision key: Rev A is [1], Rev 0A is [0, 1], v1.1 is [1, 1]. */
-    val revision: List<Int>? = null,
+    val revision: Revision = Revision.ORIGINAL,
+    /** The revision tags as the name writes them, in order, such as "Rev 1 v1.2". */
     val revisionLabel: String? = null,
+    /** The disc number from a tag such as `(Disc 2 of 3)`, and the count when the tag gives one. */
+    val disc: Int? = null,
+    val discCount: Int? = null,
     val flags: DumpFlags = DumpFlags(),
     val style: NameStyle = NameStyle.BARE,
     /** The target language of a fan translation, such as "En". */
     val translation: String? = null,
     val isHack: Boolean = false,
-    val switchTitleId: String? = null,
-    val switchVersion: Long? = null,
+    /** A Switch or 3DS title id in brackets, in uppercase, and the title version from a `[vN]` tag. */
+    val titleId: String? = null,
+    val titleVersion: Long? = null,
     val extraTags: List<String> = emptyList(),
 )
