@@ -104,6 +104,19 @@ class ShellTest {
     }
 
     @Test
+    fun aPanelScreenStillClosingAsTheTableOpensIsReplacedOnceItCloses() {
+        // The panel screen a closed table took with it can stop only after a new table has placed itself.
+        app.shell.panelsOn.value = small
+        launchMain(Display.DEFAULT_DISPLAY)
+        await("the table") { activities<MainActivity>(Stage.RESUMED).isNotEmpty() }
+        instrumentation.waitForIdleSync()
+        assertEquals(emptyList(), activities<PanelActivity>())
+        app.shell.panelsOn.value = null
+        app.shell.panelsClosed.tryEmit(Unit)
+        awaitPlaced(table = Display.DEFAULT_DISPLAY, panels = small)
+    }
+
+    @Test
     fun swappingMovesTheTableToTheSmallScreen() {
         launchMain(Display.DEFAULT_DISPLAY)
         awaitPlaced(table = Display.DEFAULT_DISPLAY, panels = small)

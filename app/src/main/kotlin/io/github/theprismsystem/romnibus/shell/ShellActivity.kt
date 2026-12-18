@@ -31,6 +31,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -86,7 +88,8 @@ abstract class ShellActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                placed.filterNotNull().collect { if (!isFinishing) place(it) }
+                merge(placed.filterNotNull(), shell.panelsClosed.mapNotNull { placed.value })
+                    .collect { if (!isFinishing) place(it) }
             }
         }
         lifecycleScope.launch {

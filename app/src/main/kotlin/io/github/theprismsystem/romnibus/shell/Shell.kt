@@ -56,6 +56,12 @@ class Shell(
     /** Displays Android wouldn't start Romnibus on, which placement leaves out for the rest of the process. */
     val unreachable = MutableStateFlow<Set<Int>>(emptySet())
 
+    /**
+     * Fires when the panel screen closes, after it has cleared [panelsOn], so a table that placed itself while the old
+     * panel screen was still closing opens a new one.
+     */
+    val panelsClosed = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
     /** Fires when the table closes for good, so the panel screen doesn't outlive it. */
     val tableClosed = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 

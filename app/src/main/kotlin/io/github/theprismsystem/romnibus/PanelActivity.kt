@@ -28,7 +28,7 @@ class PanelActivity : ShellActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        lifecycleScope.launch { app.shell.tableClosed.collect { finishAndRemoveTask() } }
+        lifecycleScope.launch { app.shell.tableClosed.collect { close() } }
     }
 
     // Starting an activity gives its display the keys. The controller works the table, so once the table has opened
@@ -53,12 +53,17 @@ class PanelActivity : ShellActivity() {
         if (app.shell.panelsOn.value == displayId) app.shell.panelsOn.value = null
     }
 
+    // Sent to another display, this screen closes and the table opens it there: a panel screen started while this one
+    // lives would join this task, and go when it does.
     override fun place(placement: Placement) {
-        val panels = placement.roles.panels
-        when {
-            panels == null -> finishAndRemoveTask()
-            panels != displayId -> moveTo(panels)
-        }
+        if (placement.roles.panels != displayId) close()
+    }
+
+    private fun close() {
+        if (isFinishing) return
+        if (app.shell.panelsOn.value == displayId) app.shell.panelsOn.value = null
+        finishAndRemoveTask()
+        app.shell.panelsClosed.tryEmit(Unit)
     }
 
     // In the panels, the shoulders, Select, Start and B act on the view; A presses the focused control, and the
