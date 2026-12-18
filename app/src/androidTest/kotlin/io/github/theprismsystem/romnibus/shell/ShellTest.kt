@@ -29,6 +29,7 @@ import io.github.theprismsystem.romnibus.LibraryScans
 import io.github.theprismsystem.romnibus.MainActivity
 import io.github.theprismsystem.romnibus.PanelActivity
 import io.github.theprismsystem.romnibus.RomnibusApp
+import io.github.theprismsystem.romnibus.awaitWindowFocus
 import io.github.theprismsystem.romnibus.core.jobs.BatchId
 import io.github.theprismsystem.romnibus.core.jobs.JobId
 import io.github.theprismsystem.romnibus.core.jobs.JobState
@@ -178,7 +179,7 @@ class ShellTest {
         awaitPlaced(table = Display.DEFAULT_DISPLAY, panels = small)
         await("the rows") { app.libraryView.screen.value.rows.size > 2 }
         val main = activities<MainActivity>().single()
-        await("the table to have the keys") { main.hasWindowFocus() }
+        awaitWindowFocus(main)
         val before = app.libraryView.screen.value.state.focused
         // A key sent just as the focus moves can be dropped on the way, so it's sent until one arrives.
         await("the table's cursor to move") {
@@ -231,7 +232,7 @@ class ShellTest {
         await("the rows") { app.libraryView.screen.value.rows.size > 2 }
         val main = activities<MainActivity>().single()
         // The keys act where the window last given focus is, which is the table once the panel screen hands it back.
-        await("the table to have the keys") { main.hasWindowFocus() }
+        awaitWindowFocus(main)
         val first =
             app.libraryView.screen.value.rows[0]
                 .fileId
