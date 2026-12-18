@@ -185,6 +185,17 @@ class DataPacksTest {
     }
 
     @Test
+    fun aLicenseAloneIsNotAnUpdate() {
+        val configInstalled = listOf(CurationFileInfo(DataPacks.RETOOL_CONFIG, "internal-config", config.contentSha256))
+        assertEquals(
+            PackCheck.UpToDate,
+            DataPacks.check(release(config, license), emptyList(), configInstalled, listOf("snes")),
+        )
+        val withConfig = DataPacks.check(release(config, license), emptyList(), emptyList(), listOf("snes"))
+        assertEquals(listOf(config, license), assertIs<PackCheck.Available>(withConfig).files)
+    }
+
+    @Test
     fun theCheckNamesEachPlatformOnce() {
         val atariList = file("Atari - Atari 2600", kind = DataPacks.CLONE_LIST)
         val atariMetadata = file("Atari - Atari 2600", kind = DataPacks.RETOOL_METADATA)
