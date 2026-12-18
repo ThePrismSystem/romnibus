@@ -12,7 +12,7 @@ class NameParserTest {
         assertEquals("Super Mario World", p.title)
         assertEquals(listOf(Region.USA), p.regions)
         assertEquals(NameStyle.NO_INTRO, p.style)
-        assertNull(p.revision)
+        assertEquals(Revision.ORIGINAL, p.revision)
     }
 
     @Test
@@ -29,7 +29,7 @@ class NameParserTest {
         val p = parseName("Super Mario World (E) (V1.1) [!].smc")
         assertEquals(listOf(Region.EUROPE), p.regions)
         assertEquals("v1.1", p.revisionLabel)
-        assertEquals(listOf(1, 1), p.revision)
+        assertEquals(Revision(listOf(listOf(1, 1))), p.revision)
     }
 
     @Test
@@ -37,17 +37,14 @@ class NameParserTest {
         val p = parseName("Super Mario World 2 - Yoshi's Island (Europe) (En,Fr,De) (Rev A).sfc")
         assertEquals("Super Mario World 2 - Yoshi's Island", p.title)
         assertEquals(listOf("En", "Fr", "De"), p.languages)
-        assertEquals(listOf(1), p.revision)
-        assertEquals(listOf(2), parseName("X (Japan) (Rev B).sfc").revision)
-        assertEquals(listOf(0, 1), parseName("X (Japan) (Rev 0A).sfc").revision)
-        assertEquals(listOf(1), parseName("X (Japan) (Rev 1).sfc").revision)
+        assertEquals(Revision(listOf(listOf(1))), p.revision)
     }
 
     @Test
     fun noIntroExtraTags() {
         val p = parseName("Dragon Quest Monsters - Terry no Wonderland (Japan) (Rev A) (SGB Enhanced).gbc")
         assertEquals(listOf(Region.JAPAN), p.regions)
-        assertEquals(listOf(1), p.revision)
+        assertEquals(Revision(listOf(listOf(1))), p.revision)
         assertTrue("SGB Enhanced" in p.extraTags)
     }
 
@@ -70,7 +67,7 @@ class NameParserTest {
         assertTrue(p.flags.bad)
         assertEquals(NameStyle.NDS_RELEASE, p.style)
         val q = parseName("Animal Crossing - Wild World (v01) (US) (1479).nds")
-        assertEquals(listOf(1), q.revision)
+        assertEquals(Revision(listOf(listOf(1))), q.revision)
         assertEquals(NameStyle.NDS_RELEASE, q.style)
     }
 
@@ -109,10 +106,10 @@ class NameParserTest {
     fun switchNames() {
         val p = parseName("Pokémon Pokopia [0400A3A01EE4C000][v655360].nup")
         assertEquals("Pokémon Pokopia", p.title)
-        assertEquals("0400A3A01EE4C000", p.switchTitleId)
-        assertEquals(655360L, p.switchVersion)
+        assertEquals("0400A3A01EE4C000", p.titleId)
+        assertEquals(655360L, p.titleVersion)
         val s = parseName("v-dave_the_diver_v65536.nsp")
-        assertEquals(65536L, s.switchVersion)
+        assertEquals(65536L, s.titleVersion)
         assertEquals("dave the diver", s.title)
     }
 
@@ -133,7 +130,7 @@ class NameParserTest {
     fun sceneNamesWithoutAVersion() {
         val p = parseName("v-dave_the_diver.nsp")
         assertEquals("dave the diver", p.title)
-        assertNull(p.switchVersion)
+        assertNull(p.titleVersion)
     }
 
     @Test
@@ -147,5 +144,150 @@ class NameParserTest {
         assertTrue("BIOS" in bios.extraTags)
         assertEquals("Super Mario World", parseName("[Hack] Super Mario World.smc").title)
         assertEquals("Foo", parseName("(Homebrew) Foo.sfc").title)
+    }
+
+    private fun key(name: String) = parseName(name).revision.keys
+
+    @Test
+    fun discNumbersInEveryForm() {
+        val forms =
+            mapOf(
+                "Final Fantasy VII (USA) (Disc 2)" to (2 to null),
+                "Final Fantasy VII (USA) (Disc 2 of 3)" to (2 to 3),
+                "Riven (Europe) (Disk 4)" to (4 to null),
+                "Blade Runner (Spain) (Disco 3)" to (3 to null),
+                "Atlantis (France) (Disque B)" to (2 to null),
+                "Gra (Poland) (Dysk 1)" to (1 to null),
+                "Game (Japan) (CD 2)" to (2 to null),
+                "Game (Japan) (Disc VIII)" to (8 to null),
+                "Game (Japan) (Disc IV)" to (4 to null),
+                "Game (Japan) (Disc H)" to (8 to null),
+                "Game (Japan) (Disc VII of VIII)" to (7 to 8),
+            )
+        for ((name, disc) in forms) {
+            val p = parseName(name)
+            assertEquals(disc.first, p.disc, name)
+            assertEquals(disc.second, p.discCount, name)
+            assertTrue(p.extraTags.none { it.startsWith("Dis") || it.startsWith("CD") || it.startsWith("Dys") }, name)
+        }
+        assertNull(parseName("Final Fantasy VII (USA)").disc)
+        assertNull(parseName("Game (Japan) (Disc Z)").disc)
+    }
+
+    @Test
+    fun ringCodesDatesVersionsAndBuildsAreRevisions() {
+        assertEquals(listOf(listOf(0, 1)), key("X (Japan) (Rev 0A)"))
+        assertEquals(listOf(listOf(2)), key("X (Japan) (Rev B)"))
+        assertEquals(listOf(listOf(1, 10)), key("X (USA) (v1.10)"))
+        assertEquals(listOf(listOf(2, 1)), key("X (USA) (Version 2.1)"))
+        assertEquals(listOf(listOf(1234)), key("X (USA) (Build 1234)"))
+        assertEquals(listOf(listOf(125)), key("Sonic (Europe) (RE125)"))
+        assertEquals(listOf(listOf(2001, 3, 14)), key("X (USA) (2001-03-14)"))
+        assertEquals(listOf(listOf(2001, 3)), key("X (USA) (2001-03)"))
+        assertEquals(listOf(listOf(2001, 3, 14)), key("X (USA) (20010314)"))
+        assertEquals(listOf(listOf(1), listOf(1, 2)), key("X (USA) (Rev 1) (v1.2)"))
+        val dated = parseName("X (USA) (Beta) (2001-03-14)")
+        assertTrue(dated.flags.beta)
+        assertEquals("2001-03-14", dated.revisionLabel)
+        assertEquals("Rev 1 v1.2", parseName("X (USA) (Rev 1) (v1.2)").revisionLabel)
+        assertTrue(parseName("X (USA) (2001-03-14)").extraTags.isEmpty())
+    }
+
+    @Test
+    fun aTosecVersionInTheTitleIsARevision() {
+        val p = parseName("F1 World Grand Prix v1.011 (1999)(Video System)(PAL)")
+        assertEquals("F1 World Grand Prix", p.title)
+        assertEquals(listOf(listOf(1, 11)), p.revision.keys)
+        assertEquals("v1.011", p.revisionLabel)
+        assertEquals("Street Fighter Alpha v2", parseName("Street Fighter Alpha v2 (USA)").title)
+        assertEquals(Revision.ORIGINAL, parseName("Street Fighter Alpha v2 (USA)").revision)
+    }
+
+    @Test
+    fun altTagsAreAlternates() {
+        assertTrue(parseName("Game (USA) (Alt)").flags.alternate)
+        assertTrue(parseName("Game (USA) (Alt 2)").flags.alternate)
+        assertTrue(parseName("Game (USA) (Alternate Ending)").flags.alternate.not())
+    }
+
+    @Test
+    fun everyRetoolRegionIsARegion() {
+        for (region in RETOOL_REGIONS) {
+            assertEquals(listOf(Region(region)), parseName("Game ($region)").regions, region)
+        }
+        assertEquals(listOf(Region("Czech"), Region("Slovakia")), parseName("Game (Czech, Slovakia)").regions)
+    }
+
+    @Test
+    fun threeDsTitleIdsAreRead() {
+        val p = parseName("Pokemon X (USA) [0004000000055D00][v0].cia")
+        assertEquals("0004000000055D00", p.titleId)
+        assertEquals(0L, p.titleVersion)
+    }
+
+    private companion object {
+        val RETOOL_REGIONS =
+            listOf(
+                "USA",
+                "World",
+                "Canada",
+                "Europe",
+                "UK",
+                "Australia",
+                "New Zealand",
+                "Singapore",
+                "Ireland",
+                "Japan",
+                "Asia",
+                "Thailand",
+                "Spain",
+                "Mexico",
+                "Argentina",
+                "Peru",
+                "Latin America",
+                "Brazil",
+                "Portugal",
+                "France",
+                "Belgium",
+                "Netherlands",
+                "Germany",
+                "Austria",
+                "Italy",
+                "Switzerland",
+                "Hong Kong",
+                "China",
+                "Taiwan",
+                "Korea",
+                "Russia",
+                "Ukraine",
+                "Estonia",
+                "Poland",
+                "Latvia",
+                "Lithuania",
+                "Denmark",
+                "Norway",
+                "Sweden",
+                "Scandinavia",
+                "Finland",
+                "Iceland",
+                "Hungary",
+                "Czech",
+                "Greece",
+                "Macedonia",
+                "India",
+                "South Africa",
+                "Israel",
+                "Slovakia",
+                "Turkey",
+                "Croatia",
+                "Slovenia",
+                "United Arab Emirates",
+                "Bulgaria",
+                "Romania",
+                "Albania",
+                "Serbia",
+                "Indonesia",
+                "Unknown",
+            )
     }
 }
