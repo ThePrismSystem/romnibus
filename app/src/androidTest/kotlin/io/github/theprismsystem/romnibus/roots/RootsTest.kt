@@ -14,6 +14,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.theprismsystem.romnibus.DataPackUpdates
+import io.github.theprismsystem.romnibus.DemoLibrary
 import io.github.theprismsystem.romnibus.MainActivity
 import io.github.theprismsystem.romnibus.RomnibusApp
 import io.github.theprismsystem.romnibus.core.jobs.IdentifyStep
@@ -167,6 +168,33 @@ class RootsTest {
         await("the root to go") { roots().none { it.ref.id == dir.path } }
         await("the note") { (page() as? RootsPage.Roots)?.note is RootNote.Removed }
         assertTrue(rom.exists())
+    }
+
+    @Test
+    fun removingARootTakesItsGamesOutOfTheTable() {
+        val seeded = DemoLibrary.seed(app)
+        try {
+            app.libraryView.refresh()
+            val rows = {
+                app.libraryView.screen.value.tabs
+                    .isNotEmpty()
+            }
+            await("the root's games") { rows() }
+            launch()
+            app.roots.open()
+            await("the root to be listed") {
+                page()?.lines?.any { (it as? RootLine.Root)?.root?.id == seeded.id } == true
+            }
+            val line = page()!!.lines.indexOfFirst { (it as? RootLine.Root)?.root?.id == seeded.id }
+            repeat(line - (app.shell.overlay.value as Overlay.Roots).focus) { press(PadButton.DOWN) }
+            press(PadButton.A)
+            await("the question") { page() is RootsPage.Remove }
+            press(PadButton.A)
+            await("the root to go") { roots().none { it.id == seeded.id } }
+            await("its games to leave the table") { !rows() }
+        } finally {
+            DemoLibrary.clear(app, seeded)
+        }
     }
 
     @Test
