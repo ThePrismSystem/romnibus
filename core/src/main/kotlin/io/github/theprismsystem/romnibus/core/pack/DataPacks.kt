@@ -1,5 +1,6 @@
 package io.github.theprismsystem.romnibus.core.pack
 
+import io.github.theprismsystem.romnibus.core.curation.CurationFileInfo
 import io.github.theprismsystem.romnibus.core.dat.DatInfo
 import io.github.theprismsystem.romnibus.core.dat.DatSource
 import io.github.theprismsystem.romnibus.core.platform.PlatformMap
@@ -59,38 +60,58 @@ object DataPacks {
     fun encode(manifest: DataPackManifest): String = pretty.encodeToString(DataPackManifest.serializer(), manifest)
 
     /**
-     * The DATs in [manifest] that the library's [folders] (ES-DE folder names) want and don't have yet, in manifest
-     * order. A file is left out when the same bytes are installed, and when the user imported a DAT under its name or
-     * another name of a platform that owns it, so an official DAT stays the only one for its platform.
+     * The files in [manifest] that the library's [folders] (ES-DE folder names) want and don't have yet, in manifest
+     * order: their DATs, the clone lists and metadata named by their `retool` names, and Retool's config and license
+     * always. A file is left out when the same bytes are installed, and a DAT also when the user imported one under its
+     * name or another name of a platform that owns it, so an official DAT stays the only one for its platform.
      */
     fun pending(
         manifest: DataPackManifest,
         installed: List<DatInfo>,
+        curation: List<CurationFileInfo>,
         folders: Collection<String>,
     ): List<PackFile> {
         val platforms = folders.mapNotNull { Platforms.all[it] }
         val active = installed.associateBy { it.name }
+        val have = curation.associate { (it.kind to it.name) to it.sha256 }
         return manifest.files.filter { file ->
-            file.kind == DAT &&
-                platforms.any { it.wants(file.name) } &&
-                active[file.name]?.sha256 != file.contentSha256 &&
-                Platforms.datNames(file.name).none { active[it]?.source == DatSource.IMPORTED }
+            val wanted = file.kind == RETOOL_CONFIG || file.kind == LICENSE || platforms.any { it.wants(file) }
+            wanted &&
+                if (file.kind == DAT) {
+                    active[file.name]?.sha256 != file.contentSha256 &&
+                        Platforms.datNames(file.name).none { active[it]?.source == DatSource.IMPORTED }
+                } else {
+                    have[file.kind to file.name] != file.contentSha256
+                }
         }
     }
 
     /**
      * What [release], the newest pack or null when none is published, has for the library's [folders], named as
-     * ES-DE or RomM names them. A folder no platform has is left out.
+     * ES-DE or RomM names them. A folder no platform has is left out. A new license alone isn't an update: it comes
+     * with the next one.
      */
     fun check(
         release: PackRelease?,
         installed: List<DatInfo>,
+        curation: List<CurationFileInfo>,
         folders: Collection<String>,
     ): PackCheck {
         if (release == null) return PackCheck.UpToDate
-        val files = pending(release.manifest, installed, folders.mapNotNull { Platforms.forFolder(it)?.folder })
-        return if (files.isEmpty()) PackCheck.UpToDate else PackCheck.Available(release, files)
+        val platforms = folders.mapNotNull { Platforms.forFolder(it) }.distinct()
+        val files = pending(release.manifest, installed, curation, platforms.map { it.folder })
+        val names = files.flatMap { file -> platforms.filter { it.wants(file) }.map { it.name } }.distinct()
+        return if (files.all { it.kind == LICENSE }) {
+            PackCheck.UpToDate
+        } else {
+            PackCheck.Available(release, files, names, files.any { it.kind == RETOOL_CONFIG })
+        }
     }
 
-    private fun PlatformMap.wants(name: String) = ownsDat(name) || arcadeDats.any { it.datName == name }
+    private fun PlatformMap.wants(file: PackFile) =
+        when (file.kind) {
+            DAT -> ownsDat(file.name) || arcadeDats.any { it.datName == file.name }
+            CLONE_LIST, RETOOL_METADATA -> retool == file.name
+            else -> false
+        }
 }

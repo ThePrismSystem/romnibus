@@ -338,6 +338,7 @@ class FileStepsTest {
                 listOf(
                     DownloadStep("https://x/a", 1, "ab", dir, "a"),
                     ImportDatStep(dir, "a", "ab", "A", DatSource.DATA_PACK),
+                    InstallCurationStep(dir, "a", "ab", "clone_list", "A"),
                     ScanFolderStep(1, 1, dir, "snes"),
                     IdentifyStep(1),
                 )

@@ -24,7 +24,7 @@ class RoutingSteps(
     private fun executorFor(spec: StepSpec): StepExecutor =
         when (spec) {
             is CopyStep, is RenameStep, is MoveStep, is DeleteStep -> files
-            is DownloadStep, is ImportDatStep -> packs
+            is DownloadStep, is ImportDatStep, is InstallCurationStep -> packs
             is ScanFolderStep, is IdentifyStep -> scans
         }
 }

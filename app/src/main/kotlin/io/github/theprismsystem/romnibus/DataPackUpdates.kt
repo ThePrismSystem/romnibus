@@ -26,7 +26,9 @@ class DataPackUpdates(
      * when the pack can't be fetched, such as offline or rate limited.
      */
     suspend fun check(folders: Collection<String>): PackCheck =
-        withContext(Dispatchers.IO) { DataPacks.check(source.latest(), app.dats.dats(), folders) }
+        withContext(Dispatchers.IO) {
+            DataPacks.check(source.latest(), app.dats.dats(), app.curationFiles.installed(), folders)
+        }
 
     /** What the newest pack has for the platform folders in the library's roots, on disk or seen by a scan. */
     suspend fun checkLibrary(): PackCheck =

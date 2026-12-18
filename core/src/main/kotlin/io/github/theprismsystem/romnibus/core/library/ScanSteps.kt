@@ -7,6 +7,7 @@ import io.github.theprismsystem.romnibus.core.jobs.DeleteStep
 import io.github.theprismsystem.romnibus.core.jobs.DownloadStep
 import io.github.theprismsystem.romnibus.core.jobs.IdentifyStep
 import io.github.theprismsystem.romnibus.core.jobs.ImportDatStep
+import io.github.theprismsystem.romnibus.core.jobs.InstallCurationStep
 import io.github.theprismsystem.romnibus.core.jobs.MoveStep
 import io.github.theprismsystem.romnibus.core.jobs.RenameStep
 import io.github.theprismsystem.romnibus.core.jobs.ScanFolderStep
@@ -37,7 +38,14 @@ class ScanSteps(
             // so a resumed older job can't undo it.
             is ScanFolderStep -> (library.scans.folder(spec.rootId, spec.folder)?.scanId ?: 0) >= spec.scanId
             is IdentifyStep -> (library.scans.identified() ?: 0) >= spec.scanId
-            is CopyStep, is RenameStep, is MoveStep, is DeleteStep, is DownloadStep, is ImportDatStep -> refuse(spec)
+            is CopyStep,
+            is RenameStep,
+            is MoveStep,
+            is DeleteStep,
+            is DownloadStep,
+            is ImportDatStep,
+            is InstallCurationStep,
+            -> refuse(spec)
         }
 
     override fun cleanUp(
@@ -59,7 +67,14 @@ class ScanSteps(
                 val inputs = identifier.update(library.scans.lastIdentification()) { active.ensureActive() }
                 library.scans.markIdentified(spec.scanId, inputs)
             }
-            is CopyStep, is RenameStep, is MoveStep, is DeleteStep, is DownloadStep, is ImportDatStep -> refuse(spec)
+            is CopyStep,
+            is RenameStep,
+            is MoveStep,
+            is DeleteStep,
+            is DownloadStep,
+            is ImportDatStep,
+            is InstallCurationStep,
+            -> refuse(spec)
         }
     }
 

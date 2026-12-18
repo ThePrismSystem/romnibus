@@ -1,5 +1,6 @@
 package io.github.theprismsystem.romnibus.core.pack
 
+import io.github.theprismsystem.romnibus.core.curation.CurationFiles
 import io.github.theprismsystem.romnibus.core.dat.DatSource
 import io.github.theprismsystem.romnibus.core.dat.DatStore
 import io.github.theprismsystem.romnibus.core.jobs.CopyStep
@@ -7,6 +8,7 @@ import io.github.theprismsystem.romnibus.core.jobs.DeleteStep
 import io.github.theprismsystem.romnibus.core.jobs.DownloadStep
 import io.github.theprismsystem.romnibus.core.jobs.IdentifyStep
 import io.github.theprismsystem.romnibus.core.jobs.ImportDatStep
+import io.github.theprismsystem.romnibus.core.jobs.InstallCurationStep
 import io.github.theprismsystem.romnibus.core.jobs.MoveStep
 import io.github.theprismsystem.romnibus.core.jobs.RenameStep
 import io.github.theprismsystem.romnibus.core.jobs.ScanFolderStep
@@ -27,17 +29,22 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 
-/** Downloads data pack files and imports their DATs, as idempotent steps. */
+/** Downloads data pack files, imports their DATs and installs their Retool files, as idempotent steps. */
 class PackSteps(
     private val storage: Storage,
     private val http: Http,
     private val dats: DatStore,
+    private val curation: CurationFiles,
 ) : StepExecutor {
-    /** An import counts once the DAT is stored and its download deleted, so a kill between the two still deletes it. */
+    /**
+     * An import or an install counts once its result is stored and its download deleted, so a kill between the two
+     * still deletes it.
+     */
     override fun isDone(spec: StepSpec): Boolean =
         when (spec) {
             is DownloadStep -> matches(spec.dir, spec.name, spec.size, spec.sha256)
             is ImportDatStep -> imported(spec) && storage.child(spec.dir, spec.name) == null
+            is InstallCurationStep -> installed(spec) && storage.child(spec.dir, spec.name) == null
             is CopyStep, is RenameStep, is MoveStep, is DeleteStep, is ScanFolderStep, is IdentifyStep -> refuse(spec)
         }
 
@@ -46,7 +53,11 @@ class PackSteps(
         context: StepContext,
         spec: StepSpec,
     ) {
-        if (spec is DownloadStep) storage.delete(spec.dir, tempName(context))
+        when (spec) {
+            is DownloadStep -> storage.delete(spec.dir, tempName(context))
+            is InstallCurationStep -> storage.delete(spec.dir, tempName(context))
+            else -> Unit
+        }
     }
 
     override suspend fun run(
@@ -56,6 +67,7 @@ class PackSteps(
         when (spec) {
             is DownloadStep -> download(context, spec)
             is ImportDatStep -> import(spec)
+            is InstallCurationStep -> install(context, spec)
             is CopyStep, is RenameStep, is MoveStep, is DeleteStep, is ScanFolderStep, is IdentifyStep -> refuse(spec)
         }
     }
@@ -94,6 +106,63 @@ class PackSteps(
         storage.delete(step.dir, step.name)
     }
 
+    private fun installed(step: InstallCurationStep): Boolean {
+        val file = curation.find(step.kind, step.fileName) ?: return false
+        return file.sha256 == step.sha256 && storage.stat(file.ref) != null
+    }
+
+    // The file keeps the name its content gives it, so a retry finds it whole and two names with the same bytes share
+    // it. The download goes last, so until it's gone the step isn't done and a rerun repeats the record and the sweep.
+    private fun install(
+        context: StepContext,
+        step: InstallCurationStep,
+    ) {
+        val target = "curation-${step.sha256}.json"
+        if (!hashes(step.dir, target, step.sha256)) {
+            val download = storage.child(step.dir, step.name) ?: throw NotFoundException(step.name)
+            unpack(context, step, download, target)
+        }
+        curation.put(step.kind, step.fileName, step.sha256, checkNotNull(storage.child(step.dir, target)))
+        val kept = curation.refs()
+        storage
+            .list(step.dir)
+            .filter { it.name.startsWith(CURATION_PREFIX) && it.ref !in kept }
+            .forEach { storage.delete(step.dir, it.name) }
+        storage.delete(step.dir, step.name)
+    }
+
+    private fun unpack(
+        context: StepContext,
+        step: InstallCurationStep,
+        download: Ref,
+        target: String,
+    ) {
+        val temp = tempName(context)
+        val ref = storage.create(step.dir, temp)
+        try {
+            XZInputStream(storage.openRead(download).buffered()).use { input ->
+                storage.openWrite(ref).use { output -> input.copyTo(output) }
+            }
+            if (!hashes(step.dir, temp, step.sha256)) {
+                throw VerificationException("${step.fileName} doesn't match the data pack's manifest")
+            }
+        } catch (e: IOException) {
+            storage.delete(step.dir, temp)
+            throw e
+        }
+        storage.delete(step.dir, target)
+        storage.rename(step.dir, temp, target)
+    }
+
+    private fun hashes(
+        dir: Ref,
+        name: String,
+        sha256: String,
+    ): Boolean {
+        val ref = storage.child(dir, name) ?: return false
+        return storage.openRead(ref).use(Hashing::sha256) == sha256
+    }
+
     // A pack DAT never replaces one the user imported for the same platforms, so that one settles the step too.
     private fun imported(step: ImportDatStep): Boolean {
         if (dats.active(step.datName)?.sha256 == step.sha256) return true
@@ -127,3 +196,5 @@ class PackSteps(
     private fun refuse(spec: StepSpec): Nothing =
         throw IllegalArgumentException("${spec::class.simpleName} isn't a data pack step")
 }
+
+private const val CURATION_PREFIX = "curation-"

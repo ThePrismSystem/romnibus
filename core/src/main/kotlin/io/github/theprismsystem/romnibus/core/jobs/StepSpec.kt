@@ -84,6 +84,21 @@ data class ImportDatStep(
 ) : StepSpec
 
 /**
+ * Installs the Retool file of pack kind [kind] named [fileName] from the xz download [name] in [dir]: decompresses it
+ * to `curation-<sha256>.json` beside the download, checks the result's SHA-256 is [sha256], records it as the file of
+ * that kind and name, deletes the installed files no row names any more, and then the download.
+ */
+@Serializable
+@SerialName("install_curation")
+data class InstallCurationStep(
+    val dir: Ref,
+    val name: String,
+    val sha256: String,
+    val kind: String,
+    val fileName: String,
+) : StepSpec
+
+/**
  * Walks the platform folder [folder] under the library root [root] (row [rootId]) for scan [scanId]: reuses the stored
  * hashes of files that haven't changed, hashes the rest and links disc tracks to their sheets.
  */

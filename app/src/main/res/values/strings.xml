@@ -86,7 +86,8 @@
     <string name="browse_empty">No folders in here.</string>
     <string name="pack_title">Data pack</string>
     <string name="pack_checking">Checking for the newest data pack…</string>
-    <string name="pack_found">The %1$s data pack has newer DATs for these platforms:</string>
+    <string name="pack_found">The %1$s data pack has updates for:</string>
+    <string name="pack_edition_rules">Retool\'s edition rules</string>
     <string name="pack_up_to_date">Your DATs match the newest data pack.</string>
     <string name="pack_failed">The data pack couldn\'t be fetched: %1$s.</string>
     <!-- The library table -->

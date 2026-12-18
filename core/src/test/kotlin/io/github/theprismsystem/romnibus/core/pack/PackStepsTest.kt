@@ -2,9 +2,12 @@ package io.github.theprismsystem.romnibus.core.pack
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import io.github.theprismsystem.romnibus.core.TestClock
+import io.github.theprismsystem.romnibus.core.curation.CurationFileInfo
+import io.github.theprismsystem.romnibus.core.curation.CurationFiles
 import io.github.theprismsystem.romnibus.core.dat.DatSource
 import io.github.theprismsystem.romnibus.core.dat.DatStore
 import io.github.theprismsystem.romnibus.core.dat.importText
+import io.github.theprismsystem.romnibus.core.dat.sha256Of
 import io.github.theprismsystem.romnibus.core.db.RomnibusDatabase
 import io.github.theprismsystem.romnibus.core.db.openDatabase
 import io.github.theprismsystem.romnibus.core.jobs.CopyStep
@@ -12,6 +15,7 @@ import io.github.theprismsystem.romnibus.core.jobs.DeleteStep
 import io.github.theprismsystem.romnibus.core.jobs.DownloadStep
 import io.github.theprismsystem.romnibus.core.jobs.IdentifyStep
 import io.github.theprismsystem.romnibus.core.jobs.ImportDatStep
+import io.github.theprismsystem.romnibus.core.jobs.InstallCurationStep
 import io.github.theprismsystem.romnibus.core.jobs.JobId
 import io.github.theprismsystem.romnibus.core.jobs.MoveStep
 import io.github.theprismsystem.romnibus.core.jobs.RenameStep
@@ -40,11 +44,12 @@ class PackStepsTest {
 
     private val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY, Properties(), RomnibusDatabase.Schema)
     private val dats = DatStore(openDatabase(driver), TestClock())
+    private val curation = CurationFiles(openDatabase(driver), TestClock())
     private val volumes by lazy { Volumes(tmp.root.toPath()) }
     private val dir by lazy { volumes.dir() }
     private val dat = PackedDat(datText(NAME, 3), NAME, 3)
     private val http = FakeHttp(mapOf(URL to dat.asset, SHORT_URL to dat.asset.copyOf(dat.asset.size - 1)))
-    private val steps by lazy { PackSteps(volumes.storage, http, dats) }
+    private val steps by lazy { PackSteps(volumes.storage, http, dats, curation) }
     private val context = StepContext(JobId.random(), 0)
 
     @After
@@ -172,6 +177,111 @@ class PackStepsTest {
             assertFailsWith<IOException> { steps.run(context, import) }
         }
 
+    private fun install(text: String): InstallCurationStep {
+        val sha256 = sha256Of(text.toByteArray())
+        return InstallCurationStep(dir, "$sha256.clone_list.xz", sha256, DataPacks.CLONE_LIST, NAME)
+    }
+
+    private fun downloaded(
+        step: InstallCurationStep,
+        text: String,
+    ) = volumes.write(dir, step.name, xz(text.toByteArray()))
+
+    private fun installedName(step: InstallCurationStep) = "curation-${step.sha256}.json"
+
+    @Test
+    fun installingACurationFileDecompressesAndRecordsIt() =
+        runTest {
+            val step = install(LIST)
+            downloaded(step, LIST)
+            assertFalse(steps.isDone(step))
+            steps.run(context, step)
+            assertTrue(steps.isDone(step))
+            assertEquals(listOf(installedName(step)), volumes.names(dir))
+            assertEquals(LIST, volumes.read(dir, installedName(step))?.decodeToString())
+            assertEquals(listOf(CurationFileInfo(DataPacks.CLONE_LIST, NAME, step.sha256)), curation.installed())
+            assertEquals(
+                volumes.storage.child(dir, installedName(step)),
+                curation.refOf(DataPacks.CLONE_LIST, NAME),
+            )
+        }
+
+    @Test
+    fun aFileThatDoesNotMatchItsHashIsRefused() =
+        runTest {
+            val step = install(LIST).copy(sha256 = "0".repeat(64))
+            downloaded(step, LIST)
+            assertFailsWith<VerificationException> { steps.run(context, step) }
+            assertEquals(listOf(step.name), volumes.names(dir))
+            assertEquals(emptyList(), curation.installed())
+        }
+
+    @Test
+    fun aNewVersionReplacesAndDeletesTheOldFile() =
+        runTest {
+            val first = install(LIST)
+            downloaded(first, LIST)
+            steps.run(context, first)
+            val second = install(NEWER_LIST)
+            downloaded(second, NEWER_LIST)
+            assertFalse(steps.isDone(second))
+            steps.run(context, second)
+            assertEquals(listOf(installedName(second)), volumes.names(dir))
+            assertEquals(listOf(CurationFileInfo(DataPacks.CLONE_LIST, NAME, second.sha256)), curation.installed())
+        }
+
+    @Test
+    fun aFileAnotherNameStillUsesStays() =
+        runTest {
+            val first = install(LIST)
+            downloaded(first, LIST)
+            steps.run(context, first)
+            val twin = first.copy(fileName = "Other")
+            steps.run(context, twin)
+            assertTrue(steps.isDone(twin))
+            val newer = install(NEWER_LIST)
+            downloaded(newer, NEWER_LIST)
+            steps.run(context, newer)
+            assertEquals(listOf(installedName(first), installedName(newer)).sorted(), volumes.names(dir))
+        }
+
+    @Test
+    fun aDamagedInstalledFileIsWrittenAgain() =
+        runTest {
+            val step = install(LIST)
+            downloaded(step, LIST)
+            volumes.write(dir, installedName(step), byteArrayOf(1, 2, 3))
+            steps.run(context, step)
+            assertEquals(LIST, volumes.read(dir, installedName(step))?.decodeToString())
+        }
+
+    @Test
+    fun anInstallKilledBeforeItsDeleteOnlyDeletes() =
+        runTest {
+            val step = install(LIST)
+            downloaded(step, LIST)
+            steps.run(context, step)
+            downloaded(step, LIST)
+            assertFalse(steps.isDone(step))
+            steps.run(context, step)
+            assertEquals(listOf(installedName(step)), volumes.names(dir))
+        }
+
+    @Test
+    fun aResumedInstallCleansItsTempFile() =
+        runTest {
+            val step = install(LIST)
+            volumes.write(dir, tempName(context), byteArrayOf(1, 2))
+            steps.cleanUp(context, step)
+            assertEquals(emptyList(), volumes.names(dir))
+        }
+
+    @Test
+    fun anInstallWithoutItsDownloadFails() =
+        runTest {
+            assertFailsWith<IOException> { steps.run(context, install(LIST)) }
+        }
+
     @Test
     fun fileStepsAreRefused() =
         runTest {
@@ -199,5 +309,7 @@ class PackStepsTest {
         const val FILE = "abc.dat.xz"
         const val URL = "https://example.invalid/gb.dat.xz"
         const val SHORT_URL = "https://example.invalid/short.dat.xz"
+        const val LIST = """{"variants": [{"group": "Game", "titles": [{"searchTerm": "Game"}]}]}"""
+        const val NEWER_LIST = """{"variants": [{"group": "Game II", "titles": [{"searchTerm": "Game II"}]}]}"""
     }
 }

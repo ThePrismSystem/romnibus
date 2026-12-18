@@ -2,6 +2,7 @@ package io.github.theprismsystem.romnibus.core.jobs
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import io.github.theprismsystem.romnibus.core.TestClock
+import io.github.theprismsystem.romnibus.core.curation.CurationFiles
 import io.github.theprismsystem.romnibus.core.dat.DatSource
 import io.github.theprismsystem.romnibus.core.dat.DatStore
 import io.github.theprismsystem.romnibus.core.db.RomnibusDatabase
@@ -32,7 +33,12 @@ class RoutingStepsTest {
     private val steps by lazy {
         RoutingSteps(
             FileSteps(volumes.storage),
-            PackSteps(volumes.storage, http, DatStore(openDatabase(driver), TestClock())),
+            PackSteps(
+                volumes.storage,
+                http,
+                DatStore(openDatabase(driver), TestClock()),
+                CurationFiles(openDatabase(driver), TestClock()),
+            ),
             ScanSteps(volumes.storage, library, DatStore(openDatabase(driver), TestClock())),
         )
     }
@@ -82,10 +88,11 @@ class RoutingStepsTest {
                 DeleteStep(dir, "a", 1, "ab"),
                 DownloadStep(URL, 1, "ab", dir, "a"),
                 ImportDatStep(dir, "a", "ab", "A", DatSource.DATA_PACK),
+                InstallCurationStep(dir, "a", "ab", "clone_list", "A"),
                 ScanFolderStep(1, 1, dir, "snes"),
                 IdentifyStep(1),
             ).map { steps.isDone(it) }
-        assertEquals(listOf(false, false, false, true, false, false, false, false), done)
+        assertEquals(listOf(false, false, false, true, false, false, false, false, false), done)
     }
 
     @Test

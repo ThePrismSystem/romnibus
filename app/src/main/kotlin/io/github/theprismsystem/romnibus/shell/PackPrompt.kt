@@ -29,7 +29,10 @@ private val ROW = 40.dp
 private val HEAD_RULE = 2.dp
 private val MEASURE = 620.dp
 
-/** What a data pack check found: the DATs it would install, that the library is up to date, or why it failed. */
+/**
+ * What a data pack check found: the platforms it has new DATs or Retool files for and whether Retool's edition rules
+ * changed, that the library is up to date, or why it failed.
+ */
 @Composable
 fun PackPrompt(
     pack: Overlay.Pack,
@@ -69,9 +72,14 @@ fun PackPrompt(
                 )
                 Column {
                     Box(Modifier.fillMaxWidth().height(HEAD_RULE).background(colors.ink))
-                    state.check.files.forEach { file ->
+                    val rows =
+                        state.check.platforms +
+                            listOfNotNull(
+                                stringResource(R.string.pack_edition_rules).takeIf { state.check.editionRules },
+                            )
+                    rows.forEach { row ->
                         Box(Modifier.fillMaxWidth().heightIn(min = ROW), contentAlignment = Alignment.CenterStart) {
-                            Text(file.name, style = TimetableType.body, color = colors.ink)
+                            Text(row, style = TimetableType.body, color = colors.ink)
                         }
                         Box(Modifier.fillMaxWidth().height(1.dp).background(colors.rule))
                     }

@@ -4,6 +4,8 @@ import android.app.Application
 import android.os.storage.StorageManager
 import android.util.Log
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
+import io.github.theprismsystem.romnibus.core.curation.CurationData
+import io.github.theprismsystem.romnibus.core.curation.CurationFiles
 import io.github.theprismsystem.romnibus.core.dat.DatStore
 import io.github.theprismsystem.romnibus.core.db.RomnibusDatabase
 import io.github.theprismsystem.romnibus.core.db.openDatabase
@@ -50,7 +52,15 @@ class RomnibusApp : Application() {
 
     val library: LibraryStore by lazy { LibraryStore(database, Clock.systemUTC()) }
 
-    /** Where data pack downloads wait for their import. Downloads are kept out of backups. */
+    val curationFiles: CurationFiles by lazy { CurationFiles(database, Clock.systemUTC()) }
+
+    /** Retool's files as data packs installed them, read once per version. */
+    val curationData: CurationData by lazy { CurationData(storage, curationFiles) }
+
+    /**
+     * Where data pack downloads wait for their import, and where Retool's files stay once installed. Both are kept out
+     * of backups.
+     */
     val packsDir: Ref by lazy { Ref(File(noBackupFilesDir, "packs").apply { mkdirs() }.path) }
 
     val engine: JobEngine by lazy {
@@ -58,7 +68,7 @@ class RomnibusApp : Application() {
             journal,
             RoutingSteps(
                 FileSteps(storage),
-                PackSteps(storage, UrlConnectionHttp(), dats),
+                PackSteps(storage, UrlConnectionHttp(), dats, curationFiles),
                 ScanSteps(storage, library, dats),
             ),
         )

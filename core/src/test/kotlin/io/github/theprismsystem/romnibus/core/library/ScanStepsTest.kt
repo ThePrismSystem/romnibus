@@ -16,6 +16,7 @@ import io.github.theprismsystem.romnibus.core.jobs.DeleteStep
 import io.github.theprismsystem.romnibus.core.jobs.DownloadStep
 import io.github.theprismsystem.romnibus.core.jobs.IdentifyStep
 import io.github.theprismsystem.romnibus.core.jobs.ImportDatStep
+import io.github.theprismsystem.romnibus.core.jobs.InstallCurationStep
 import io.github.theprismsystem.romnibus.core.jobs.JobId
 import io.github.theprismsystem.romnibus.core.jobs.MoveStep
 import io.github.theprismsystem.romnibus.core.jobs.RenameStep
@@ -570,6 +571,7 @@ class ScanStepsTest {
                     DeleteStep(dir, "a", 1, "ab"),
                     DownloadStep("https://example.invalid/a", 1, "ab", dir, "a"),
                     ImportDatStep(dir, "a", "ab", "A", DatSource.DATA_PACK),
+                    InstallCurationStep(dir, "a", "ab", "clone_list", "A"),
                 )
             for (step in others) {
                 assertFailsWith<IllegalArgumentException> { steps.isDone(step) }
