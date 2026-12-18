@@ -74,7 +74,7 @@ class ReleasesTest {
             of(candidate("x.sfc", "Game (USA) (Rev 1)", "Game (USA) (Unl).sfc")).fullName,
         )
         assertEquals("Game (USA)", of(candidate("x.sfc", "Game (USA)", "Game Plus (USA) (Unl).sfc")).fullName)
-        assertEquals("Game (USA)", of(candidate("x.sfc", "Game (USA)", null, kind = MatchKind.NAME)).fullName)
+        assertEquals("x", of(candidate("x.sfc", "Game (USA)", null, kind = MatchKind.NAME)).fullName)
     }
 
     @Test
@@ -85,8 +85,18 @@ class ReleasesTest {
         assertEquals(setOf(Category.AFTERMARKET, Category.UNLICENSED), named.categories)
         assertEquals(NameQuality.CANONICAL, named.nameQuality)
         val bare = of(candidate("amoeba.a26", "Amoeba Jump (World)", null, "atari2600", MatchKind.NAME))
-        assertEquals("Amoeba Jump (World)", bare.fullName)
+        assertEquals("amoeba", bare.fullName)
         assertEquals(NameQuality.BARE, bare.nameQuality)
+    }
+
+    @Test
+    fun aNameMatchToAnotherReleaseOfItsTitleKeepsItsOwnName() {
+        val release = of(candidate("Agony (USA) (Disk 2).adf", "Agony (Europe)", null, "amiga", MatchKind.NAME))
+        assertEquals("Agony (USA) (Disk 2)", release.fullName)
+        assertEquals(listOf(Region.USA), release.regions)
+        assertEquals(NameQuality.NO_INTRO, release.nameQuality)
+        val hashed = of(candidate("Agony (USA) (Disk 2).adf", "Agony (Europe)", "Agony (Europe).adf", "amiga"))
+        assertEquals("Agony (Europe)", hashed.fullName)
     }
 
     @Test

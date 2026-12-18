@@ -4,7 +4,9 @@ import io.github.theprismsystem.romnibus.core.identify.MatchKind
 import io.github.theprismsystem.romnibus.core.library.FileKind
 import io.github.theprismsystem.romnibus.core.names.normalizeTitle
 import io.github.theprismsystem.romnibus.core.names.withoutPartTags
+import io.github.theprismsystem.romnibus.core.platform.PlatformKind
 import io.github.theprismsystem.romnibus.core.platform.PlatformMap
+import io.github.theprismsystem.romnibus.core.platform.Platforms
 import java.util.Locale
 
 private val RELEASE_ORDER =
@@ -60,10 +62,17 @@ class Grouper(
             draft.variants += variant
         }
         drafts += orphans.values
-        val bySet = drafts.flatMap { draft -> draft.members.map { setKey(it.fullName) to draft } }.reversed().toMap()
+        val bySet = drafts.flatMap { draft -> draft.members.map { nameKey(it.fullName) to draft } }.reversed().toMap()
         for (companion in companions) {
             val draft =
-                bySet[setKey(stem(companion.candidate))]
+                // A companion's name without its extension: a game folder's name ends in one too, as in `Game.m3u`.
+                bySet[
+                    nameKey(
+                        companion.candidate.relPath
+                            .substringAfterLast('/')
+                            .substringBeforeLast('.'),
+                    ),
+                ]
                     ?: fileKeyed(companion).let { Draft(it.key, it.title, emptyList()).also(drafts::add) }
             draft.companions += companion
         }
@@ -94,7 +103,7 @@ class Grouper(
                 )
         val sets =
             bases
-                .groupBy { setKey(it.fullName) }
+                .groupBy(::setKey)
                 .entries
                 .sortedBy { it.key }
                 .map { (key, releases) -> ReleaseSet(key, releases, complete(releases, platform)) }
@@ -156,7 +165,9 @@ private fun keyed(release: Release): Keyed {
                 release.name.title,
                 if (arcade.parent == null) PARENT_SET else BY_BYTES,
             )
-        kind == MatchKind.UNKNOWN -> fileKeyed(release)
+        // A Switch file without a title id can be a base game, an update or DLC, so it doesn't group by title.
+        kind == MatchKind.UNKNOWN || Platforms.all[release.candidate.platform]?.kind == PlatformKind.SWITCH ->
+            fileKeyed(release)
         else ->
             titleKeyed(
                 release.clone?.group ?: release.name.title,
@@ -198,13 +209,19 @@ private fun isVariant(release: Release) =
 
 private fun titleIdOf(release: Release) = release.fileName.titleId?.let(TitleIds::parse)
 
-/** A set's key: the full name without its part tags, lowercased with spaces collapsed. */
-private fun setKey(fullName: String) = withoutPartTags(fullName).lowercase(Locale.ROOT).replace(WHITESPACE, " ").trim()
+/** A full name without its part tags, lowercased with spaces collapsed. */
+private fun nameKey(fullName: String) = withoutPartTags(fullName).lowercase(Locale.ROOT).replace(WHITESPACE, " ").trim()
 
-private fun stem(candidate: Candidate): String {
-    val name = candidate.relPath.substringAfterLast('/')
-    return if (candidate.kind == FileKind.GAME_FOLDER) name else name.substringBeforeLast('.')
-}
+/**
+ * A set's key: its name key, then its release and content categories, so a part tag such as `(Demo Disc)` doesn't
+ * put a demo in its game's set.
+ */
+private fun setKey(release: Release): String =
+    nameKey(release.fullName) +
+        release.categories
+            .filter { it.group == CategoryGroup.RELEASE || it.group == CategoryGroup.CONTENT }
+            .sorted()
+            .joinToString("") { " [${it.name.lowercase(Locale.ROOT)}]" }
 
 /** Byte matches all round, or one content in common, is HASH; any name match is NAME. */
 private fun confidence(releases: List<Release>): Confidence {

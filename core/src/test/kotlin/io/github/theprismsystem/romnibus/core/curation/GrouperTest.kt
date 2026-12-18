@@ -302,7 +302,7 @@ class GrouperTest {
     fun aPlaylistFollowsItsSet() {
         val discs = listOf(disc(1), disc(2))
         val playlist = of(candidate("Final Fantasy VII (USA).m3u", platform = "psx").copy(kind = FileKind.PLAYLIST))
-        val folder = of(candidate("Final  Fantasy VII (USA)", platform = "psx").copy(kind = FileKind.GAME_FOLDER))
+        val folder = of(candidate("Final  Fantasy VII (USA).m3u", platform = "psx").copy(kind = FileKind.GAME_FOLDER))
         val orphan = of(candidate("Other Game (USA).m3u", platform = "psx").copy(kind = FileKind.PLAYLIST))
         val groups = group(discs + playlist + folder + orphan)
         assertEquals(2, groups.size)
@@ -325,6 +325,45 @@ class GrouperTest {
         assertEquals("Game", game.title)
         assertEquals(listOf(base), game.sets.flatMap { it.releases })
         assertEquals(listOf(update to AttachmentKind.UPDATE, dlc to AttachmentKind.DLC), game.updates)
+    }
+
+    @Test
+    fun aSwitchFileWithoutATitleIdIsItsOwnGame() {
+        fun switch(file: String) = release(file, kind = MatchKind.UNHASHED, platform = "switch")
+        val files =
+            listOf("Pokemon Scarlet.nsp", "Pokemon Scarlet [DLC].nsp", "Pokemon Scarlet (Update 1.2.0).nsp")
+                .map(::switch)
+        val groups = group(files)
+        assertEquals(files.map { "file:switch/${it.candidate.relPath}" }.sorted(), groups.map { it.key })
+    }
+
+    @Test
+    fun aPartMatchedByTitleAloneStaysAPartOfItsRelease() {
+        val first =
+            of(
+                candidate("Agony (USA) (Disk 1).adf", "Agony (USA)", "Agony (USA) (Disk 1).adf", "amiga")
+                    .copy(content = ContentKey("00000001", 512)),
+            )
+        val rest =
+            (2..3).map { of(candidate("Agony (USA) (Disk $it).adf", "Agony (Europe)", null, "amiga", MatchKind.NAME)) }
+        val set = group(listOf(first) + rest).single().sets.single()
+        assertEquals("agony (usa)", set.key)
+        assertEquals((listOf(first) + rest).map { listOf(it) }, set.parts)
+    }
+
+    @Test
+    fun aDemoDiscIsNotAPartOfItsGame() {
+        val game = release("Doom (Europe).chd", "Doom (Europe)", 1, platform = "psx")
+        val demo =
+            release(
+                "Doom (Europe) (One Level Demo Disc).chd",
+                "Doom (Europe) (One Level Demo Disc)",
+                2,
+                platform = "psx",
+            )
+        assertTrue(Category.DEMO in demo.categories)
+        val sets = group(game, demo).single().sets
+        assertEquals(listOf(listOf(game), listOf(demo)), sets.map { it.releases })
     }
 
     @Test
