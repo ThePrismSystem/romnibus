@@ -5,4 +5,7 @@
     <issue id="AndroidGradlePluginVersion" severity="ignore" />
     <issue id="NewerVersionAvailable" severity="ignore" />
     <issue id="OldTargetApi" severity="ignore" />
+    <!-- Releases are sideloaded from GitHub and Obtainium, never Google Play (design: Storage), so Play's limit on
+         all-files access doesn't apply. -->
+    <issue id="ScopedStorage" severity="ignore" />
 </lint>

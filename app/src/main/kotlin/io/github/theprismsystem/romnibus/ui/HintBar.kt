@@ -97,4 +97,7 @@ fun hintLabel(action: HintAction): Int =
         HintAction.CANCEL -> R.string.hint_cancel
         HintAction.PAUSE -> R.string.hint_pause
         HintAction.CONTINUE -> R.string.hint_continue
+        HintAction.USE_FOLDER -> R.string.hint_use_folder
+        HintAction.INSTALL -> R.string.hint_install
+        HintAction.CLOSE -> R.string.hint_close
     }

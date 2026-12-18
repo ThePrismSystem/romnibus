@@ -20,6 +20,9 @@ enum class HintAction {
     CANCEL,
     PAUSE,
     CONTINUE,
+    USE_FOLDER,
+    INSTALL,
+    CLOSE,
 }
 
 /** A button and what it does here; the [primary] hint sits at the right end of the hint bar. */

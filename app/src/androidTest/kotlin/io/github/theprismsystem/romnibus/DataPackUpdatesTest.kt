@@ -1,6 +1,7 @@
 package io.github.theprismsystem.romnibus
 
 import android.os.SystemClock
+import android.provider.DocumentsContract
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -13,6 +14,7 @@ import io.github.theprismsystem.romnibus.core.pack.PackCheck
 import io.github.theprismsystem.romnibus.core.pack.PackFile
 import io.github.theprismsystem.romnibus.core.pack.UrlConnectionHttp
 import io.github.theprismsystem.romnibus.core.storage.Hashing
+import io.github.theprismsystem.romnibus.core.storage.Ref
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
@@ -108,13 +110,30 @@ class DataPackUpdatesTest {
     }
 
     @Test
+    fun aFolderThatCantBeReadIsLeftOutOfTheLibraryCheck() {
+        // A picked folder whose grant is gone, which Android refuses to list.
+        val id = "primary:NoGrant-${UUID.randomUUID()}"
+        val tree = DocumentsContract.buildTreeDocumentUri("com.android.externalstorage.documents", id)
+        val lost =
+            app.library.roots.add(
+                Ref(DocumentsContract.buildDocumentUriUsingTree(tree, id).toString()),
+                "primary",
+            )
+        try {
+            assertIs<PackCheck>(runBlocking { updates().checkLibrary() })
+        } finally {
+            app.library.roots.remove(lost.id)
+        }
+    }
+
+    @Test
     fun aPackInstallsOnTheDevice() {
         // The job service starts in the foreground only while the app is in front.
         scenario = ActivityScenario.launch(MainActivity::class.java)
         val check = assertIs<PackCheck.Available>(runBlocking { updates().check(listOf("snes")) })
         assertEquals(listOf(file), check.files)
 
-        awaitDone(updates().install(check))
+        awaitDone(runBlocking { updates().install(check) })
 
         assertEquals(file.contentSha256, app.dats.active(SNES)?.sha256)
         assertEquals(PackCheck.UpToDate, runBlocking { updates().check(listOf("snes")) })

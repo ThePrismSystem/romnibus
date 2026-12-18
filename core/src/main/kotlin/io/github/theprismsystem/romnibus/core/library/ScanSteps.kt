@@ -63,15 +63,28 @@ class ScanSteps(
         }
     }
 
-    // A folder whose name no longer maps to a platform holds nothing a scan looks for, so its rows go.
+    // A folder whose name no longer maps to a platform holds nothing a scan looks for, so its rows go. A root removed
+    // before the step keeps no rows, including any a step killed after the removal wrote, and one removed while its
+    // folder was read loses what the step wrote meanwhile.
     private suspend fun scanFolder(step: ScanFolderStep) {
         val platform = Platforms.forFolder(step.folder)
-        if (platform == null) {
-            library.scans.finishFolder(step.rootId, step.folder, step.scanId, complete = true, error = null)
-        } else {
-            FolderScanner(storage, library, walker, hasher, ScanTarget(step, platform)).scan()
+        when {
+            !rootExists(step.rootId) -> library.roots.remove(step.rootId)
+            platform == null ->
+                library.scans.finishFolder(step.rootId, step.folder, step.scanId, complete = true, error = null)
+            else -> {
+                try {
+                    FolderScanner(storage, library, walker, hasher, ScanTarget(step, platform)).scan()
+                } catch (e: SecurityException) {
+                    // Removing a picked folder gives back its grant, so its provider can refuse the rest of the walk.
+                    if (rootExists(step.rootId)) throw e
+                }
+                if (!rootExists(step.rootId)) library.roots.remove(step.rootId)
+            }
         }
     }
+
+    private fun rootExists(id: Long) = library.roots.all().any { it.id == id }
 
     private fun refuse(spec: StepSpec): Nothing =
         throw IllegalArgumentException("${spec::class.simpleName} isn't a scan step")

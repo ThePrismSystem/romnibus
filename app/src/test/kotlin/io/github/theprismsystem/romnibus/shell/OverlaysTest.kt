@@ -3,6 +3,9 @@ package io.github.theprismsystem.romnibus.shell
 import io.github.theprismsystem.romnibus.R
 import io.github.theprismsystem.romnibus.core.jobs.JobId
 import io.github.theprismsystem.romnibus.core.jobs.JobState
+import io.github.theprismsystem.romnibus.core.pack.DataPackManifest
+import io.github.theprismsystem.romnibus.core.pack.PackCheck
+import io.github.theprismsystem.romnibus.core.pack.PackRelease
 import io.github.theprismsystem.romnibus.core.view.ButtonLayout
 import io.github.theprismsystem.romnibus.core.view.Hint
 import io.github.theprismsystem.romnibus.core.view.HintAction
@@ -12,6 +15,9 @@ import io.github.theprismsystem.romnibus.core.view.LibraryScreen
 import io.github.theprismsystem.romnibus.core.view.PadButton
 import io.github.theprismsystem.romnibus.core.view.ScreenMode
 import io.github.theprismsystem.romnibus.core.view.ViewState
+import io.github.theprismsystem.romnibus.roots.Access
+import io.github.theprismsystem.romnibus.roots.Folder
+import io.github.theprismsystem.romnibus.roots.RootsPage
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -35,14 +41,14 @@ class OverlaysTest {
     @Test
     fun bothScreensOfferSwappingAndOneScreen() =
         assertEquals(
-            listOf(MenuAction.SCAN, MenuAction.SWAP, MenuAction.ONE_SCREEN, MenuAction.XBOX),
+            listOf(*LIBRARY, MenuAction.SWAP, MenuAction.ONE_SCREEN, MenuAction.XBOX),
             menuActions(ViewState(), twoScreens = true),
         )
 
     @Test
     fun oneScreenOfTwoOffersBothScreensAndHiddenPanels() =
         assertEquals(
-            listOf(MenuAction.SCAN, MenuAction.BOTH_SCREENS, MenuAction.SHOW_PANELS, MenuAction.STANDARD),
+            listOf(*LIBRARY, MenuAction.BOTH_SCREENS, MenuAction.SHOW_PANELS, MenuAction.STANDARD),
             menuActions(
                 ViewState(screens = ScreenMode.ONE, panelHidden = true, buttons = ButtonLayout.STANDARD),
                 twoScreens = true,
@@ -51,9 +57,9 @@ class OverlaysTest {
 
     @Test
     fun aSingleDisplayOffersNoScreenChoices() {
-        assertEquals(listOf(MenuAction.SCAN, MenuAction.XBOX), menuActions(ViewState(), twoScreens = false))
+        assertEquals(listOf(*LIBRARY, MenuAction.XBOX), menuActions(ViewState(), twoScreens = false))
         assertEquals(
-            listOf(MenuAction.SCAN, MenuAction.SHOW_PANELS, MenuAction.XBOX),
+            listOf(*LIBRARY, MenuAction.SHOW_PANELS, MenuAction.XBOX),
             menuActions(ViewState(panelHidden = true), twoScreens = false),
         )
     }
@@ -61,7 +67,7 @@ class OverlaysTest {
     @Test
     fun hiddenPanelsDontMatterWhenThePanelsHaveTheirOwnScreen() =
         assertEquals(
-            listOf(MenuAction.SCAN, MenuAction.SWAP, MenuAction.ONE_SCREEN, MenuAction.XBOX),
+            listOf(*LIBRARY, MenuAction.SWAP, MenuAction.ONE_SCREEN, MenuAction.XBOX),
             menuActions(ViewState(panelHidden = true), twoScreens = true),
         )
 
@@ -85,6 +91,37 @@ class OverlaysTest {
     }
 
     @Test
+    fun theRootsScreenHintsUsingAFolderOnlyInsideOne() {
+        val from = RootsPage.Roots(emptyList(), Access(allFiles = true, canAsk = true))
+        val volume = Folder("Internal storage", "/storage/emulated/0")
+        val top = Overlay.Roots(RootsPage.Browse(listOf(volume), emptyList(), listOf(volume), from))
+        val inside = Overlay.Roots(RootsPage.Browse(listOf(volume), listOf(volume), emptyList(), from))
+        val use = Hint(PadButton.Y, HintAction.USE_FOLDER, primary = true)
+        assertEquals(false, use in hintsFor(top, screen))
+        assertEquals(use, hintsFor(inside, screen).last())
+        assertEquals(Hint(PadButton.A, HintAction.CHOOSE, primary = true), hintsFor(Overlay.Roots(from), screen).last())
+        assertEquals(true, Hint(PadButton.B, HintAction.CLOSE) in hintsFor(Overlay.Roots(from), screen))
+        assertEquals(true, Hint(PadButton.B, HintAction.BACK) in hintsFor(inside, screen))
+    }
+
+    @Test
+    fun thePackPromptOffersAnInstallOnlyWhenThereIsOne() {
+        val found =
+            PackState.Found(
+                PackCheck.Available(PackRelease("data-2026.12.21", MANIFEST, emptyMap()), emptyList()),
+            )
+        assertEquals(
+            Hint(PadButton.A, HintAction.INSTALL, primary = true),
+            hintsFor(Overlay.Pack(found), screen).last(),
+        )
+        assertEquals(listOf(Hint(PadButton.B, HintAction.CLOSE)), hintsFor(Overlay.Pack(PackState.UpToDate), screen))
+        assertEquals(listOf(Hint(PadButton.B, HintAction.CLOSE)), hintsFor(Overlay.Pack(PackState.Checking), screen))
+        val failed = Overlay.Pack(PackState.Failed("offline"))
+        assertEquals(listOf(Hint(PadButton.B, HintAction.CLOSE)), hintsFor(failed, screen))
+        assertEquals(0, failed.focus)
+    }
+
+    @Test
     fun jobsHaveOneNameEverywhere() {
         assertEquals(R.string.job_scan, jobName("scan"))
         assertEquals(R.string.job_data_pack, jobName("data-pack"))
@@ -98,6 +135,11 @@ class OverlaysTest {
         assertEquals(0, moved(0, PadButton.UP, 3))
         assertEquals(1, moved(2, PadButton.UP, 3))
         assertEquals(0, moved(0, PadButton.DOWN, 0))
+    }
+
+    private companion object {
+        val MANIFEST = DataPackManifest(1, "2026.12.21", emptyList(), emptyList())
+        val LIBRARY = arrayOf(MenuAction.SCAN, MenuAction.LIBRARY_FOLDERS, MenuAction.DATA_PACK)
     }
 
     private fun job() = JobLine(JobId("j"), "scan", JobState.QUEUED, 0, 3, null)

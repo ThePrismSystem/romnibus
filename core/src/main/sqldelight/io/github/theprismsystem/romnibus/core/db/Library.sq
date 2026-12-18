@@ -8,7 +8,7 @@ import kotlin.Boolean;
 -- identities and its folder scans in code: nothing relies on foreign key cascades, which SQLite
 -- leaves off.
 CREATE TABLE library_root (
-  id INTEGER NOT NULL PRIMARY KEY,
+  id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
   ref TEXT NOT NULL UNIQUE,
   volume TEXT NOT NULL,
   added_at INTEGER NOT NULL

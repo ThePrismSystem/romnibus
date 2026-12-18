@@ -29,6 +29,7 @@ import io.github.theprismsystem.romnibus.LibraryScans
 import io.github.theprismsystem.romnibus.MainActivity
 import io.github.theprismsystem.romnibus.PanelActivity
 import io.github.theprismsystem.romnibus.RomnibusApp
+import io.github.theprismsystem.romnibus.awaitWindowFocus
 import io.github.theprismsystem.romnibus.core.jobs.BatchId
 import io.github.theprismsystem.romnibus.core.jobs.JobId
 import io.github.theprismsystem.romnibus.core.jobs.JobState
@@ -68,6 +69,7 @@ class ShellTest {
 
     @Before
     fun setUp() {
+        app.rootsOffered = true
         app.shell.close()
         resetView()
     }
@@ -99,6 +101,19 @@ class ShellTest {
         launchMain(small)
         awaitPlaced(table = Display.DEFAULT_DISPLAY, panels = small)
         assertEquals(1, activities<PanelActivity>().size)
+    }
+
+    @Test
+    fun aPanelScreenStillClosingAsTheTableOpensIsReplacedOnceItCloses() {
+        // The panel screen a closed table took with it can stop only after a new table has placed itself.
+        app.shell.panelsOn.value = small
+        launchMain(Display.DEFAULT_DISPLAY)
+        await("the table") { activities<MainActivity>(Stage.RESUMED).isNotEmpty() }
+        instrumentation.waitForIdleSync()
+        assertEquals(emptyList(), activities<PanelActivity>())
+        app.shell.panelsOn.value = null
+        app.shell.panelsClosed.tryEmit(Unit)
+        awaitPlaced(table = Display.DEFAULT_DISPLAY, panels = small)
     }
 
     @Test
@@ -177,7 +192,7 @@ class ShellTest {
         awaitPlaced(table = Display.DEFAULT_DISPLAY, panels = small)
         await("the rows") { app.libraryView.screen.value.rows.size > 2 }
         val main = activities<MainActivity>().single()
-        await("the table to have the keys") { main.hasWindowFocus() }
+        awaitWindowFocus(main)
         val before = app.libraryView.screen.value.state.focused
         // A key sent just as the focus moves can be dropped on the way, so it's sent until one arrives.
         await("the table's cursor to move") {
@@ -230,7 +245,7 @@ class ShellTest {
         await("the rows") { app.libraryView.screen.value.rows.size > 2 }
         val main = activities<MainActivity>().single()
         // The keys act where the window last given focus is, which is the table once the panel screen hands it back.
-        await("the table to have the keys") { main.hasWindowFocus() }
+        awaitWindowFocus(main)
         val first =
             app.libraryView.screen.value.rows[0]
                 .fileId

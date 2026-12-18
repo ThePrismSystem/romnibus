@@ -3,9 +3,10 @@
 title: Fast name lookups in SafStorage
 status: draft
 type: task
+priority: normal
 created_at: 2026-12-17T03:33:40Z
-updated_at: 2026-12-17T03:33:40Z
-parent: romnibus-9bah
+updated_at: 2026-12-17T23:32:26Z
+parent: romnibus-yaej
 ---
 
 SafStorage looks a name up by listing the whole directory, and a copy or rename step does about six such lookups. In a folder of several thousand ROMs that grows with the square of the folder size, which could take hours for one set.

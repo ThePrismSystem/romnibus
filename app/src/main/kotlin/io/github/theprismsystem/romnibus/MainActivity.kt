@@ -3,7 +3,9 @@
 package io.github.theprismsystem.romnibus
 
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -24,14 +26,20 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import io.github.theprismsystem.romnibus.core.view.InputArea
 import io.github.theprismsystem.romnibus.core.view.LibraryScreen
+import io.github.theprismsystem.romnibus.core.view.PadButton
 import io.github.theprismsystem.romnibus.core.view.ViewInput
 import io.github.theprismsystem.romnibus.jobs.JobService
+import io.github.theprismsystem.romnibus.roots.RootRequest
+import io.github.theprismsystem.romnibus.roots.RootsScreen
 import io.github.theprismsystem.romnibus.shell.ActionsMenu
 import io.github.theprismsystem.romnibus.shell.JobsNow
 import io.github.theprismsystem.romnibus.shell.Overlay
+import io.github.theprismsystem.romnibus.shell.PackPrompt
 import io.github.theprismsystem.romnibus.shell.Panels
 import io.github.theprismsystem.romnibus.shell.PanelsStyle
 import io.github.theprismsystem.romnibus.shell.Placement
@@ -65,9 +73,24 @@ private val COLUMN_RULE = 1.dp
 class MainActivity : ShellActivity() {
     override val area = InputArea.TABLE
 
+    private val pickTree =
+        registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree -> tree?.let(app.roots::addTree) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         app.shell.tableTask = taskId
+        // The roots screen takes keys from either window, but only this one opens the picker and Android's settings.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                app.roots.requests.collect { request ->
+                    when (request) {
+                        RootRequest.PICK -> pickTree.launch(null)
+                        RootRequest.SETTINGS ->
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) startActivity(app.rootAccess.settings())
+                    }
+                }
+            }
+        }
     }
 
     // Swiped from recents or closed some other way, the table takes the panel screen with it; a panel screen alone
@@ -83,13 +106,30 @@ class MainActivity : ShellActivity() {
             if (!app.resumeAsked && app.shell.overlay.value !is Overlay.Resume) {
                 val left = withContext(Dispatchers.IO) { app.jobs.toResume() }
                 if (left.isNotEmpty()) {
-                    app.shell.ask(left)
+                    app.shell.show(Overlay.Resume(left))
                     return@launch
                 }
                 app.resumeAsked = true
             }
-            if (app.resumeAsked) JobService.startIfWork(this@MainActivity)
+            if (app.resumeAsked) {
+                JobService.startIfWork(this@MainActivity)
+                app.roots.returned()
+                offerRoots()
+            }
         }
+    }
+
+    // A library with no folders opens on the roots screen, once a process.
+    private suspend fun offerRoots() {
+        if (app.rootsOffered) return
+        app.rootsOffered = true
+        val empty =
+            withContext(Dispatchers.IO) {
+                app.library.roots
+                    .all()
+                    .isEmpty()
+            }
+        if (empty && app.shell.overlay.value == null) app.roots.open()
     }
 
     override fun place(placement: Placement) {
@@ -110,6 +150,18 @@ class MainActivity : ShellActivity() {
         val overlay by app.shell.overlay.collectAsState()
         val jobs by app.shell.jobs.collectAsState()
         val beside = placed?.roles?.panels == null
+        val open = overlay
+        if (open is Overlay.Roots) {
+            RootsScreen(
+                open,
+                hintsFor(open, screen),
+                screen.state.buttons,
+                app.rootAccess::volumeName,
+                app.roots::choose,
+                onUse = { app.shell.key(PadButton.Y) },
+            )
+            return
+        }
         BoxWithConstraints(Modifier.fillMaxSize().background(timetable.ground).testTag("library")) {
             val sheet = LocalDensity.current.fontScale >= SHEET_FONT_SCALE || maxWidth < SIDE_MIN_WINDOW
             Column(Modifier.fillMaxSize()) {
@@ -136,9 +188,12 @@ class MainActivity : ShellActivity() {
     @Composable
     private fun RowScope.Table(overlay: Overlay?) {
         Box(Modifier.weight(1f).fillMaxHeight().testTag("table")) {
-            if (overlay is Overlay.Resume) {
+            if (overlay is Overlay.Resume || overlay is Overlay.Pack) {
                 Box(Modifier.fillMaxSize().background(timetable.ground), contentAlignment = Alignment.Center) {
-                    ResumePrompt(overlay, app.shell::toggle, app.shell::proceed)
+                    when (overlay) {
+                        is Overlay.Resume -> ResumePrompt(overlay, app.shell::toggle, app.shell::proceed)
+                        is Overlay.Pack -> PackPrompt(overlay, onInstall = { app.shell.key(PadButton.A) })
+                    }
                 }
             }
         }

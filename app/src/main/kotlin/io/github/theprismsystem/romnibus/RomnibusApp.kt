@@ -14,6 +14,7 @@ import io.github.theprismsystem.romnibus.core.jobs.Journal
 import io.github.theprismsystem.romnibus.core.jobs.RoutingSteps
 import io.github.theprismsystem.romnibus.core.library.LibraryStore
 import io.github.theprismsystem.romnibus.core.library.ScanSteps
+import io.github.theprismsystem.romnibus.core.pack.DataPackSource
 import io.github.theprismsystem.romnibus.core.pack.PackSteps
 import io.github.theprismsystem.romnibus.core.pack.UrlConnectionHttp
 import io.github.theprismsystem.romnibus.core.storage.PathStorage
@@ -23,6 +24,8 @@ import io.github.theprismsystem.romnibus.core.view.JobsView
 import io.github.theprismsystem.romnibus.core.view.LibraryRows
 import io.github.theprismsystem.romnibus.core.view.LibraryView
 import io.github.theprismsystem.romnibus.core.view.ViewStateStore
+import io.github.theprismsystem.romnibus.roots.RootAccess
+import io.github.theprismsystem.romnibus.roots.RootsFlow
 import io.github.theprismsystem.romnibus.shell.DisplayScreens
 import io.github.theprismsystem.romnibus.shell.ScreenSource
 import io.github.theprismsystem.romnibus.shell.Shell
@@ -94,6 +97,23 @@ class RomnibusApp : Application() {
     /** Whether this process has asked about jobs a closed app left unfinished, or found none to ask about. */
     @Volatile
     var resumeAsked = false
+
+    /** Whether this process has offered the library folders screen to a library with no folders. */
+    @Volatile
+    var rootsOffered = false
+
+    val rootAccess: RootAccess by lazy { RootAccess(this) }
+
+    val roots: RootsFlow by lazy { RootsFlow(this, screensScope) }
+
+    private var packUpdates: DataPackUpdates? = null
+
+    /** Where data packs come from; a test may set its own server. */
+    var dataPacks: DataPackUpdates
+        get() = packUpdates ?: DataPackUpdates(this, DataPackSource(UrlConnectionHttp())).also { packUpdates = it }
+        set(value) {
+            packUpdates = value
+        }
 
     private companion object {
         const val TAG = "Romnibus"
